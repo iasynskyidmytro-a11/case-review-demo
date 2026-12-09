@@ -1,0 +1,103 @@
+# Rules for AI coding agents
+
+The AI coding agent reads this file before it changes anything here. It is
+also the short version of how this project is built. The plan is in `PLAN.md`.
+
+This is a portfolio demo: it shows how one screen is built, it is not a
+product. Keep the scope of `PLAN.md`; do not add infrastructure a demo does
+not need.
+
+## How the work goes
+
+1. The plan comes first. A change that is not in `PLAN.md` is discussed
+   before it is written, and the plan is updated with it.
+2. One task is one small change that can be reviewed in a few minutes.
+3. The agent says what it doubts, or would do differently, before it starts
+   and not after.
+4. The agent never commits or pushes on its own. The owner reads the change
+   and asks for the commit.
+5. What was not checked is said plainly. "Done" means the checks below
+   passed, not that the code was written.
+
+## Architecture
+
+1. A library before our own code. Before writing infrastructure of our own,
+   name the maintained library that does the job and say why it does not fit.
+2. Libraries that shape the architecture sit behind one module of ours:
+   sign-in in `lib/auth`, the API client in `lib/api`, the demo data storage
+   and the stream reader in modules of their own. Screens import our modules,
+   never these libraries. Replacing one of them changes that module and its
+   settings, not the screens.
+3. Other libraries are not wrapped for the sake of wrapping. Radix is used
+   through our own components in `components/ui`, TanStack Query through the
+   hooks of a feature. React and Tailwind are used directly.
+4. The OpenAPI spec is the single source for the API. Generated types are
+   never edited by hand; a change to the API starts in the spec.
+5. The mock is a function from `Request` to `Response`, written from the
+   spec. It is the transport of the typed client in the demo and in the
+   tests; the app does not know whether it talks to the mock or to a server.
+   The mock applies a change to the newest data in one step and never keeps
+   a copy of the data across a wait. Reset cancels what is still running,
+   and an answer that comes late does not bring old data back.
+6. Code is grouped by feature (`features/review-points`, `features/chat`).
+   A feature does not import from another feature; what two features share
+   moves to `lib` or `components/ui`.
+7. Demo-only parts - the mock, the demo controls, the demo-user entry - live
+   in their own folders and are switched by configuration. Removing them does
+   not touch a screen.
+8. Versions are pinned to supported releases that have been out for a while;
+   a security fix is taken at once, whatever its age. The lockfile is
+   committed and the Node version is fixed. Every direct dependency has one
+   line in `docs/DEPENDENCIES.md`: what it is for, its licence, how to update
+   it and what could replace it. No dependency is added without that line.
+9. Environment settings are read and checked in one place. No secret is in
+   the code or in the repository.
+10. Files stay small. A component that grows past about 200 lines is a reason
+    to look at splitting it, not an order to split.
+11. No abstraction for a requirement that does not exist yet.
+12. Mock data in the browser is not a security boundary. Who may see a page
+    is checked on the server, and so is every protected resource the server
+    may get later.
+
+## Failure paths
+
+Every request has its loading, empty and error state designed, not assumed.
+A flag is not set when the operation failed. After a failure the user can
+always try again or go back: no state is left without a way out. Stored data
+that cannot be read, or that comes from an older version, is replaced by the
+starting set instead of breaking the page.
+
+## Interface
+
+- Everything works with the keyboard alone. Focus is visible, is never hidden
+  under the fixed header, and lands where the user expects after an action;
+  closing a panel returns it to the control that opened the panel.
+- A state is never shown by colour alone. A change that happens without a
+  page load is announced to assistive technology; streamed text is announced
+  once, when it is complete.
+- Nothing scrolls by force while the user is reading.
+- The layout rules are in `PLAN.md`, "Screen sizes".
+- Interface text is plain: short sentences, no jargon, a plain hyphen.
+
+## Tests
+
+- Each behaviour in the plan has an automated test, or a manual check that
+  the README names.
+- Tests go through the real API client and the real mock logic. Our own
+  modules are not replaced by hand-made stubs.
+- A contract test checks every answer of the mock against the spec: status,
+  content type, body and the format of errors; for the chat stream also the
+  order and the content of the events.
+- Microsoft sign-in cannot be tested automatically; it is checked by hand
+  and the README says so.
+
+## Done means
+
+Lint, the type check, the tests, the spec lint, the check that the generated
+types are current and the accessibility check all pass. The commands are
+added to this file together with the project scaffold.
+
+## Never in this repository
+
+Secrets of any kind; data of real people or real companies (everything shown
+is invented); notes about the computer the project is developed on.
