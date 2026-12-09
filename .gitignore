@@ -1,0 +1,39 @@
+# dependencies
+/node_modules
+
+# next.js
+/.next/
+/out/
+/build
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# environment files - they hold secrets; the example file has none
+.env*
+!.env.example
+
+# keys and certificates
+*.pem
+*.key
+
+# tests and coverage
+/coverage
+/test-results/
+/playwright-report/
+/blob-report/
+
+# logs
+npm-debug.log*
+
+# editors and tools - settings of one machine
+.idea/
+*.iml
+.vscode/
+.claude/settings.local.json
+
+# operating system
+.DS_Store
+Thumbs.db
+desktop.ini
