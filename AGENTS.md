@@ -93,9 +93,30 @@ starting set instead of breaking the page.
 
 ## Done means
 
-Lint, the type check, the tests, the spec lint, the check that the generated
-types are current and the accessibility check all pass. The commands are
-added to this file together with the project scaffold.
+Lint, the format check, the type check, the tests, the spec lint, the check
+that the generated types are current and the accessibility check all pass.
+The commands are added to this file together with the project scaffold.
+
+Lint and the format check pass with no errors and no warnings: a warning
+fails the check.
+
+Two tools share the lint, and a rule lives in one of them only. ESLint
+checks the code: JavaScript and TypeScript rules with type information,
+React Hooks and Next.js. Biome checks accessibility and the JSX rules, the
+formatting and the order of imports.
+
+The commands that exist so far:
+
+- `npm run lint` - ESLint, then Biome with the format check
+- `npm run lint:eslint` - ESLint alone
+- `npm run lint:biome` - Biome alone
+- `npm run format` - fixes the formatting and the order of imports; it does
+  not fix what the lint reports
+- `npm run typecheck` - the type check
+- `npm run build` - the production build
+
+The commands for the other checks are added here when those checks are set
+up.
 
 ## Never in this repository
 
