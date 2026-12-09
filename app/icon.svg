@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Case Review Demo</title>
+  <rect width="32" height="32" rx="7" fill="#183B56" />
+  <path
+    d="M9 5H17L23 11V27H9Z"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-width="2"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M12.5 18.5L15.5 21.5L20 15.5"
+    fill="none"
+    stroke="#75DFC0"
+    stroke-width="3"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>
