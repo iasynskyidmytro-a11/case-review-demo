@@ -1,8 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-// The axe rules for WCAG 2.2 level AA: the A and AA rules of versions 2.0,
-// 2.1 and 2.2. axe has no A rule that is new in 2.2, so there is no such tag.
+// There is no "wcag22a": axe has no level A rule that is new in WCAG 2.2.
 const wcag22aa = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 test("the start page opens without errors", async ({ page }) => {
@@ -22,8 +21,6 @@ test("the start page opens without errors", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-// An automated check finds only a part of the accessibility problems. It
-// does not replace the checks by hand.
 test("the start page has no accessibility problem that axe can find", async ({
   page,
 }, testInfo) => {

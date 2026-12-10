@@ -30,6 +30,7 @@ In place today:
 - Playwright for end-to-end tests in Chromium, Firefox and WebKit, with axe
   for the accessibility check
 - GitHub Actions for continuous integration
+- Better Auth for sessions in cookies, with no database
 
 The exact versions, the licences and the purpose of every dependency are in
 [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md). What is planned on top of this
@@ -48,10 +49,77 @@ Clone the repository, then run in its folder:
 
 ```bash
 npm ci
+cp .env.example .env.local
+```
+
+Fill in `.env.local` as [Configuration](#configuration) describes, then:
+
+```bash
 npm run dev
 ```
 
 Open <http://localhost:3000>. The page shows the project name.
+
+## Configuration
+
+The server reads its settings from the environment. For local work they go
+into `.env.local`, which Git ignores; `.env.example` lists them with
+comments and holds no real value.
+
+| Setting | Required | What it is |
+|---|---|---|
+| `BETTER_AUTH_SECRET` | yes | signs and encrypts the session cookies; at least 32 characters, random |
+| `BETTER_AUTH_URL` | yes | the address the app is opened at, such as `http://localhost:3000`; https, except for localhost |
+| `MICROSOFT_CLIENT_ID` | yes | the "Application (client) ID" of the app registration in Microsoft Entra |
+| `MICROSOFT_CLIENT_SECRET` | yes | the value of a client secret of that registration |
+| `DEMO_USER_ENABLED` | yes | `true` or `false`; there is no default |
+| `TRUSTED_IP_HEADER` | no | the header in which the host gives the address of the visitor |
+
+To make a secret:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+```
+
+- The settings are checked when a server starts: `npm run dev` and
+  `npm run start` stop at once and list every setting that is missing or
+  not valid. The list names the settings and never shows a value.
+- `npm run build` needs no setting.
+- The tests need no `.env.local` either. They bring made-up values of
+  their own, and no value from a local file reaches them.
+- The Microsoft sign-in is not built yet. Its two settings are required
+  already, so that a configuration which lacks them is found now and not
+  later; until the sign-in exists nothing uses them.
+
+## Sign-in
+
+Built so far is the server side, with no page:
+
+- Sessions live in two cookies that scripts cannot read; the session data
+  in them is encrypted. A session ends 24 hours after the sign-in, and
+  using it does not make it longer. No database holds it: every copy of the
+  app that has the same secret accepts the session.
+- The sign-in endpoints of the library answer under `/api/auth`.
+- When `DEMO_USER_ENABLED` is `true`, `POST /api/auth/sign-in/anonymous`
+  makes a session for a demo user, with no name and no password. When it
+  is `false`, that address does not exist.
+- Sign-in requests are limited: three from one address in ten seconds.
+
+Not built yet: the sign-in page, the Microsoft sign-in and the pages that
+need a session.
+
+Known limits, accepted for a demo:
+
+- The library keeps records of users and sessions in the memory of the
+  server process until the process restarts. Nothing is stored for good.
+- A copy of the session cookies made before signing out stays valid until
+  its 24 hours are over.
+- The limit on sign-in requests counts by the address of the visitor, so it
+  works as meant only when `TRUSTED_IP_HEADER` names the header the host
+  really sets. Requests with no usable address are not let off: they all
+  share one counter.
+- The counters live in the memory of one server process. Two processes
+  count apart.
 
 ## Available commands
 
@@ -87,8 +155,8 @@ own. Why there are two tools, and what each of them covers, is explained in
 
 ## Tests
 
-So far the tests cover the start page only. The tests of each screen come
-with that screen.
+So far the tests cover the start page, the settings and the server side of
+sign-in. The tests of each screen come with that screen.
 
 ### Unit and component tests
 
@@ -105,6 +173,20 @@ npm run test:coverage   # once, with a coverage report
 
 The coverage report is printed, and written to `coverage/index.html`. No
 minimum is set.
+
+The tests of sign-in run the real library through its HTTP handler; nothing
+of it is replaced by a stub:
+
+- `lib/env.test.ts` - the settings: a valid set, each missing value, a
+  wrong address, a short secret, a wrong `true` or `false`, and an error
+  message that never repeats a value.
+- `lib/auth/server.test.ts` - a demo session and its cookies; the check of
+  a session with no cookies, with changed cookies and with a part missing;
+  the end of a session after 24 hours, with the clock moved and no waiting;
+  two copies of the app with the same secret and with different ones;
+  sign-out; the demo user switched off; the limit on requests; a request
+  from another site.
+- `instrumentation.test.ts` - a server that stops when a setting is wrong.
 
 ### End-to-end and accessibility tests
 
@@ -160,15 +242,17 @@ Done:
 - strict TypeScript, Tailwind CSS, linting and formatting
 - pinned dependencies with a committed lockfile
 - the test tools, with smoke tests of the start page
-- the CI workflow for GitHub Actions. It has passed on `main`; it has not
-  run on a pull request yet
+- the CI workflow for GitHub Actions: it runs on every pull request and on
+  every push to `main`
+- the server side of sign-in: checked settings, sessions in cookies, the
+  demo session, the limit on sign-in requests
 - two commands for the AI coding assistant in `.claude/skills/`:
   `/project-verify` runs the checks, `/project-review` reviews a change
   before it is committed
 
 Not built yet, planned in [PLAN.md](PLAN.md):
 
-- the sign-in page
+- the sign-in page and the Microsoft sign-in
 - the case page with the review points and the chat
 - the typed API client and its mock
 - a deployed version
