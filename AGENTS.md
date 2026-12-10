@@ -11,13 +11,46 @@ not need.
 
 1. The plan comes first. A change that is not in `PLAN.md` is discussed
    before it is written, and the plan is updated with it.
-2. One task is one small change that can be reviewed in a few minutes.
-3. The agent says what it doubts, or would do differently, before it starts
+2. The agent says what it doubts, or would do differently, before it starts
    and not after.
-4. The agent never commits or pushes on its own. The owner reads the change
-   and asks for the commit.
-5. What was not checked is said plainly. "Done" means the checks below
+3. One finished task is one branch and one pull request. The branch is made
+   from the current `main` and named after the task, for example
+   `feature/authentication` or `feature/mock-api`. A small correction to the
+   task goes into the same branch, not into a pull request of its own.
+4. A branch can hold several commits. Each commit is one small change with a
+   meaning of its own, which can be reviewed in a few minutes.
+5. The agent never commits, pushes or merges on its own. The owner reads the
+   change and asks for each of these.
+6. What was not checked is said plainly. "Done" means the checks below
    passed, not that the code was written.
+
+From a task to `main`:
+
+1. The agent builds the task in its branch and runs the checks listed under
+   "Done means".
+2. The owner reads the result and can run the two commands described below.
+   What is found is discussed and fixed, and the checks that the fix touches
+   are run again.
+3. When the owner agrees, the change is committed and pushed, and a pull
+   request into `main` is opened. Its description says what changed, how it
+   was tested and what was not checked. The agent prepares the pull request
+   description. The owner opens and merges the pull request through GitHub.
+4. CI runs the checks on the pull request.
+5. The pull request is merged only when CI is green and the owner approves.
+   Pull requests are merged using a merge commit, preserving the individual
+   commits. Squash and rebase merges are not used.
+6. After the merge the branch is deleted and the local `main` is brought up
+   to date.
+
+Two commands in `.claude/skills/` help the owner at step 2. Only the owner
+starts them; the agent does not start them by itself. The usual order is
+`/project-verify`, then `/project-review`, and both again after a fix.
+
+- `/project-verify` runs the checks of the project one by one and reports the
+  result of each. It changes nothing.
+- `/project-review` reads the change that is not committed yet against
+  `PLAN.md` and this file, and says whether it is ready to commit. It changes
+  nothing.
 
 ## Architecture
 
