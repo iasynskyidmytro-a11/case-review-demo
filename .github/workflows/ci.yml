@@ -6,12 +6,10 @@ on:
     branches:
       - main
 
-# The workflow only reads the code. It uses no secret and deploys nothing.
 permissions:
   contents: read
 
-# A new push to a pull request stops the run of the older push. Runs on main
-# are never stopped: every push to main keeps its result.
+# Runs on main are not cancelled, so every push to main keeps its result.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -22,7 +20,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      # Actions are pinned to a commit; the comment names the release.
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,8 +37,7 @@ jobs:
       - name: Check for known vulnerabilities
         run: npm audit
 
-      # The type check comes before ESLint: both generate the route types
-      # first, and a type error is easier to read from the type check.
+      # Before ESLint: a type error is easier to read from the type check.
       - name: Type check
         run: npm run typecheck
 
@@ -60,9 +56,8 @@ jobs:
       - name: Install the Playwright browsers
         run: npx playwright install --with-deps chromium firefox webkit
 
-      # The command builds the app again by itself, here and on any computer,
-      # so it never tests a build it did not make. The step above stays, to
-      # show a broken build under its own name.
+      # The command builds the app again, so it never tests a build it did
+      # not make. The step above shows a broken build under its own name.
       - name: End-to-end and accessibility tests
         id: e2e
         run: npm run e2e

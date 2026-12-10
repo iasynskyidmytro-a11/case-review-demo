@@ -4,11 +4,9 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
-// ESLint checks the code: JavaScript and TypeScript rules (with type
-// information), React Hooks and Next.js. Accessibility, the JSX rules and the
-// formatting belong to Biome - see biome.json. A rule lives in one tool only.
+// Accessibility, the JSX rules and the formatting belong to Biome
+// (biome.json): a rule lives in one tool only.
 export default defineConfig([
-  // Build output and reports. node_modules is ignored by default.
   globalIgnores([
     ".next/**",
     "out/**",
