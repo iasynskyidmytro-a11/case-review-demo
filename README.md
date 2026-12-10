@@ -145,6 +145,13 @@ and the end-to-end tests, and stops at the first failure. CI runs the same
 commands on every pull request and on every push to `main`, with `npm audit`
 before them.
 
+## Development process
+
+A task is built in a branch of its own and goes into `main` through a pull
+request. The merge waits for a green CI run and for the owner of the project.
+The AI coding assistant does not commit, push or merge on its own. The rules
+are in [AGENTS.md](AGENTS.md), under "How the work goes".
+
 ## Current status
 
 Done:
@@ -153,7 +160,8 @@ Done:
 - strict TypeScript, Tailwind CSS, linting and formatting
 - pinned dependencies with a committed lockfile
 - the test tools, with smoke tests of the start page
-- the CI workflow for GitHub Actions
+- the CI workflow for GitHub Actions. It has passed on `main`; it has not
+  run on a pull request yet
 - two commands for the AI coding assistant in `.claude/skills/`:
   `/project-verify` runs the checks, `/project-review` reviews a change
   before it is committed

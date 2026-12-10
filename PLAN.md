@@ -7,7 +7,8 @@ each suggested next step, and asks questions in a chat beside the list.
 It is a portfolio demo, not a client project. The firm, the clients and the
 figures are invented; the wording of the review points is illustrative, not
 tax advice. It is built with an AI coding assistant: this plan first, then
-small commits, each one checked in CI.
+small commits. Every task is built in a branch of its own and goes into
+`main` through a pull request that has passed CI.
 
 ## What it shows
 
@@ -18,7 +19,7 @@ small commits, each one checked in CI.
 | Sign-in with Microsoft accounts | Microsoft Entra ID through Better Auth, plus a "Continue as demo user" entry |
 | An accessible, fast, plain interface | keyboard-only use, focus handling, live regions; WCAG 2.2 AA is the target; an automated axe check |
 | Tests | component tests (Vitest, Testing Library), the contract test, two end-to-end flows (Playwright) |
-| Working with an AI coding agent | `AGENTS.md` - the rules the agent works by, the architecture rules among them; the repeatable commands in `.claude/skills/`; every change passes the same checks in CI; the history of small commits |
+| Working with an AI coding agent | `AGENTS.md` - the rules the agent works by, the architecture rules among them; the repeatable commands in `.claude/skills/`; every change goes into `main` through a pull request that passes the same checks in CI; the history of small commits |
 
 ## In
 
@@ -215,6 +216,7 @@ checks the order and the content of the events.
 | Pinned versions of supported releases that have been out for a while; the lockfile is committed, the Node version is fixed, CI runs `npm audit` | fewer surprises than with the newest ones, and a known state to return to |
 | Nothing host-specific in the code, and a trial deploy in stage 1 | the host can be changed without a rewrite, and a problem with sign-in on the host shows early |
 | A small, real set-up for the AI agent in the repository | it is how the project is built, so it is shown as it is: rules, commands and checks, nothing staged for show |
+| Every task is built in a branch of its own and goes into `main` through a pull request; the merge waits for a green CI run and for the owner | `main` always holds a state that has passed the checks, and a task can be read as one piece |
 | MIT licence | a demo is meant to be read and reused |
 
 ## Stages
@@ -231,7 +233,8 @@ not the first.
 
 Done so far in stage 1: step 1.1, the project scaffold with lint, the type
 check and the build; step 1.2, the hands-on check of sign-in with a personal
-and a work Microsoft account.
+and a work Microsoft account; step 1.3, the engineering tooling: the test
+tools, CI and the commands for the agent.
 
 Microsoft sign-in needs an app registration in Microsoft Entra, and it exists.
 The sign-in is wired in stage 1 and is checked by hand: an automated test
