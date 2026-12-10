@@ -114,6 +114,18 @@ The commands that exist so far:
   not fix what the lint reports
 - `npm run typecheck` - the type check
 - `npm run build` - the production build
+- `npm run test` - the unit and component tests, once (Vitest; the files
+  end in `.test.ts` or `.test.tsx` and sit beside the code). A test runs in
+  Node.js; a test of a component or of a browser API starts with the line
+  `// @vitest-environment jsdom`
+- `npm run test:watch` - the same tests, run again on every change
+- `npm run test:coverage` - the same tests, with a coverage report
+- `npm run e2e` - builds the app, then runs the end-to-end tests and the
+  accessibility check in Chromium, Firefox and WebKit (Playwright with axe;
+  the files are `e2e/*.spec.ts`)
+- `npm run e2e:ui` - the same tests in the interactive mode of Playwright
+- `npm run check` - every check above in one run: the type check, the lint,
+  the unit and component tests, the build and the end-to-end tests
 
 The commands for the other checks are added here when those checks are set
 up.

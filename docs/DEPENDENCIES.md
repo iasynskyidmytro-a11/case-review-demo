@@ -23,6 +23,12 @@ release, install the exact version (`npm install <package>@<version>`), run
 the checks listed in `AGENTS.md` under "Done means", then `npm audit` and
 `npm ls`. Packages that are updated together are named in the table.
 
+TypeScript keeps a cache between runs. After a package has moved inside
+`node_modules`, the type check or the build can report an error in a path
+that no longer exists. Then delete `tsconfig.tsbuildinfo` and
+`.next/cache/.tsbuildinfo` and run the check again. A clean checkout, and so
+CI, has no such cache.
+
 ## Used by the app
 
 | Package | Version | What it is for | Licence | How to update | What could replace it |
@@ -47,6 +53,32 @@ the checks listed in `AGENTS.md` under "Done means", then `npm audit` and
 | `eslint-plugin-react-hooks` | 7.1.1 | the rules of hooks and of the React Compiler | MIT | together with a React update | the hook rules of Biome, which are fewer |
 | `@next/eslint-plugin-next` | 16.4.6 | the Next.js rules | MIT | together with `next`, the same version | the Next.js rules of Biome, which cover 12 of the 22 |
 | `@biomejs/biome` | 2.6.9 | the accessibility and JSX rules, the formatting, the order of imports (`npm run lint:biome`, `npm run format`) | MIT OR Apache-2.0 | run `npx biome migrate` after the update; a change in formatting goes into a commit of its own | `eslint-plugin-jsx-a11y` and `eslint-plugin-react` for the rules, Prettier for the formatting |
+| `vitest` | 5.1.2 | runs the unit and component tests (`npm run test`) | MIT | together with `@vitest/coverage-v8`, the same version; it names the Vite versions it accepts; a new major also needs a `@testing-library/jest-dom` that accepts it | Jest, which needs more setup for TypeScript and ES modules |
+| `@vitest/coverage-v8` | 5.1.2 | the coverage report (`npm run test:coverage`) | MIT | together with `vitest`, the same version | `@vitest/coverage-istanbul` |
+| `vite` | 8.3.8 | Vitest runs on it: it loads the test files and reads the `@/*` alias from `tsconfig.json`. The app is not built with it | MIT | inside the range `vitest` accepts | nothing while Vitest is used |
+| `jsdom` | 31.0.1 | the browser environment of the tests that ask for it: tests of components and of browser APIs | MIT | check the Node.js version it asks for | `happy-dom`, which is faster and less complete |
+| `@testing-library/react` | 16.3.3 | renders React components in a test and finds elements the way a user does, by role and by name | MIT | it must accept the installed React and `@testing-library/dom` | the browser mode of Vitest |
+| `@testing-library/dom` | 10.4.2 | the queries behind `@testing-library/react`, which asks for it as a peer | MIT | inside the major that the other Testing Library packages accept | nothing while Testing Library is used |
+| `@testing-library/jest-dom` | 8.0.0 | assertions about the page, such as `toBeVisible` | MIT | its major follows Vitest: 8.0.0 asks for Vitest 5 | plain assertions on the properties of an element |
+| `@testing-library/user-event` | 14.6.13 | plays what a user does in a component test: typing, clicks, the keyboard | MIT | inside the 14 line as usual | `fireEvent` of Testing Library, which sends one event at a time |
+| `@playwright/test` | 1.65.1 | the end-to-end tests in Chromium, Firefox and WebKit (`npm run e2e`) | Apache-2.0 | together with `playwright-core`, the same version; then run `npx playwright install`, because every version has its own browser builds | Cypress; WebdriverIO |
+| `playwright-core` | 1.65.1 | `@axe-core/playwright` asks for it as a peer. It is a direct dependency so that the project has one copy of it | Apache-2.0 | together with `@playwright/test`, the same version | nothing, it belongs to Playwright |
+| `@axe-core/playwright` | 4.14.1 | the accessibility check inside the end-to-end tests; it brings `axe-core`, which holds the rules | MPL-2.0 | a new version can bring new rules, so the check can start to fail on old code | `axe-core` loaded into the page by hand |
+
+## Test tools
+
+- A peer that npm would choose by itself is a direct dependency with an
+  exact version instead: `vite` for Vitest, `@testing-library/dom` for
+  Testing Library, `playwright-core` for `@axe-core/playwright`.
+- `playwright-core` and `@playwright/test` have the same version. With two
+  versions the project holds two copies of the Playwright types, and the
+  type check fails. `npm ls playwright-core` must show one version.
+- Playwright downloads its own builds of Chromium, Firefox and WebKit
+  (`npx playwright install`). They are kept outside the repository and are
+  not part of the app.
+- The WebKit build of Playwright is close to Safari but is not Safari.
+- axe finds only a part of the accessibility problems. A passing check does
+  not mean the page meets WCAG; the checks by hand stay.
 
 ## Lint and format: two tools, one job each
 
