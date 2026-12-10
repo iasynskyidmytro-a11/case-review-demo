@@ -1,0 +1,4 @@
+# Text files use LF in the repository and in every checkout, on every
+# system. Without this a Windows checkout gets CRLF and the format check
+# fails. Binary files are detected by Git and left alone.
+* text=auto eol=lf
