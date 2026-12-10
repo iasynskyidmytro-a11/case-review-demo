@@ -127,6 +127,10 @@ The commands that exist so far:
 - `npm run check` - every check above in one run: the type check, the lint,
   the unit and component tests, the build and the end-to-end tests
 
+CI runs the same commands on every pull request and on every push to `main`,
+with `npm audit` before them. A check that passed on one computer says
+nothing about CI: CI is green only when the run on GitHub is.
+
 The commands for the other checks are added here when those checks are set
 up.
 

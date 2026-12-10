@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+# The workflow only reads the code. It uses no secret and deploys nothing.
+permissions:
+  contents: read
+
+# A new push to a pull request stops the run of the older push. Runs on main
+# are never stopped: every push to main keeps its result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # Actions are pinned to a commit; the comment names the release.
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check for known vulnerabilities
+        run: npm audit
+
+      # The type check comes before ESLint: both generate the route types
+      # first, and a type error is easier to read from the type check.
+      - name: Type check
+        run: npm run typecheck
+
+      - name: ESLint
+        run: npm run lint:eslint
+
+      - name: Biome
+        run: npm run lint:biome
+
+      - name: Unit and component tests
+        run: npm run test
+
+      - name: Production build
+        run: npm run build
+
+      - name: Install the Playwright browsers
+        run: npx playwright install --with-deps chromium firefox webkit
+
+      # The command builds the app again by itself, here and on any computer,
+      # so it never tests a build it did not make. The step above stays, to
+      # show a broken build under its own name.
+      - name: End-to-end and accessibility tests
+        id: e2e
+        run: npm run e2e
+
+      - name: Upload the Playwright report
+        if: ${{ failure() && steps.e2e.conclusion == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7

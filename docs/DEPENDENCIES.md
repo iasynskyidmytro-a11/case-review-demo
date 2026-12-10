@@ -65,6 +65,17 @@ CI, has no such cache.
 | `playwright-core` | 1.65.1 | `@axe-core/playwright` asks for it as a peer. It is a direct dependency so that the project has one copy of it | Apache-2.0 | together with `@playwright/test`, the same version | nothing, it belongs to Playwright |
 | `@axe-core/playwright` | 4.14.1 | the accessibility check inside the end-to-end tests; it brings `axe-core`, which holds the rules | MPL-2.0 | a new version can bring new rules, so the check can start to fail on old code | `axe-core` loaded into the page by hand |
 
+## Used by CI
+
+The workflow in `.github/workflows/ci.yml` runs these actions. Each is
+pinned to a commit, and a comment beside it names the release.
+
+| Action | Release | What it is for | Licence | How to update | What could replace it |
+|---|---|---|---|---|---|
+| `actions/checkout` | v7.0.1 | gets the code of the commit under test | MIT | take the commit of the new release tag and change the comment with it | `git` commands in a step |
+| `actions/setup-node` | v7.1.0 | installs the Node.js version from `.nvmrc` and keeps the npm cache | MIT | the same way | the Node.js of the runner image, which is not the version from `.nvmrc` |
+| `actions/upload-artifact` | v7.0.2 | keeps the Playwright report of a failed run for 7 days | MIT | the same way | nothing; without it a failed run leaves only its log |
+
 ## Test tools
 
 - A peer that npm would choose by itself is a direct dependency with an

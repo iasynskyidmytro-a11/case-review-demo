@@ -29,6 +29,7 @@ In place today:
 - Vitest and Testing Library for unit and component tests
 - Playwright for end-to-end tests in Chromium, Firefox and WebKit, with axe
   for the accessibility check
+- GitHub Actions for continuous integration
 
 The exact versions, the licences and the purpose of every dependency are in
 [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md). What is planned on top of this
@@ -140,7 +141,9 @@ npm run check
 ```
 
 It runs the type check, the lint, the unit and component tests, the build
-and the end-to-end tests, and stops at the first failure.
+and the end-to-end tests, and stops at the first failure. CI runs the same
+commands on every pull request and on every push to `main`, with `npm audit`
+before them.
 
 ## Current status
 
@@ -150,13 +153,13 @@ Done:
 - strict TypeScript, Tailwind CSS, linting and formatting
 - pinned dependencies with a committed lockfile
 - the test tools, with smoke tests of the start page
+- the CI workflow for GitHub Actions
 
 Not built yet, planned in [PLAN.md](PLAN.md):
 
 - the sign-in page
 - the case page with the review points and the chat
 - the typed API client and its mock
-- continuous integration
 - a deployed version
 
 ## License
