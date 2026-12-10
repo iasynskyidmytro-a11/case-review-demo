@@ -59,6 +59,25 @@ not need.
     is checked on the server, and so is every protected resource the server
     may get later.
 
+## Comments
+
+- The default is no comment. A comment is written when the reason cannot be
+  read from the code: why it is done this way, what breaks without it, a
+  limit of a library or of a tool.
+- A comment does not repeat the code beside it.
+- A comment says what is true now. It does not tell how the code got here:
+  no dates, no commit ids, no stage or task numbers, no "was" and no "used
+  to". When the history holds the reason for the present design, the reason
+  stays, in the present tense.
+- No code that is commented out, no TODO or FIXME, no temporary notes. Work
+  that is still to be done goes into `PLAN.md`.
+- A comment that no longer fits the code is a defect. It is corrected or
+  removed in the same change.
+- A directive that suppresses a lint or type-check rule must state the
+  specific reason beside it. Suppression is allowed only when justified.
+- This holds for every file that has comments: code, tests, configuration
+  and the CI workflow.
+
 ## Failure paths
 
 Every request has its loading, empty and error state designed, not assumed.
