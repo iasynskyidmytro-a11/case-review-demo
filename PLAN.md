@@ -41,7 +41,7 @@ small commits, each one checked in CI.
 |---|---|
 | Dashboard of jobs, document upload, settings | one screen done properly instead of five done halfway |
 | A real AI behind the chat | answers come from the mock; the subject is the interface around a streamed answer |
-| A database and data on the server | nothing to keep: the session is a signed cookie, the demo data lives in the browser of the visitor |
+| A database or any other permanent storage on the server | nothing to keep for long: the session is a signed cookie, the demo data lives in the browser of the visitor. The sign-in library does keep records in the memory of the server process - see "Sign-in" |
 | Dark theme, translations | one plain light theme, English, Australian date and money formats |
 | Single-key shortcuts | they need a way to switch them off or remap them (WCAG 2.1.4), which means a settings screen |
 | A screen-reader audit | not claimed; the README says what was checked and how |
@@ -49,7 +49,8 @@ small commits, each one checked in CI.
 ## Screens
 
 1. `/sign-in` - two entries (Microsoft, demo user) and one sentence on what is
-   kept: the name and email in the session cookie, nothing stored.
+   kept: the name and email in the session cookie and, until the server
+   restarts, in its memory; nothing is stored for good.
 2. `/cases/[caseId]` - header (client, year, progress), the review points, the
    chat beside them, the demo controls in a menu.
 3. `/` redirects to the demo case. Not-found and error pages.
@@ -59,22 +60,76 @@ small commits, each one checked in CI.
 - Accounts: work or school accounts of any organisation, and personal
   Microsoft accounts.
 - Both entries end in the same kind of session: a signed cookie, no database.
-- Only the name and the email are read from Microsoft. Nothing is stored, and
-  no Microsoft token is kept after the sign-in. An account that has no email
-  address signs in as well.
+  A session lasts 24 hours from the sign-in and is not extended by use.
+- Only the name and the email are read from Microsoft: the scopes are
+  `openid`, `profile` and `email`. No Microsoft Graph permission, no refresh
+  token and no photo are asked for, and no Microsoft token is kept after the
+  sign-in.
+- An account that has no email address signs in as well. It gets a unique
+  technical address in place of the email, and the interface never shows
+  that address as the email of the user.
+- The email is never proof of who the user is: Microsoft does not confirm
+  it, and nothing is granted on the strength of it.
 - Pages behind the sign-in are checked on the server. Signing out, or a
   session that has ended, leads back to the sign-in page and clears the demo
   data and the cached answers; signing in again starts from the starting set.
-- The demo-user entry is switched by a setting that the server checks.
+- The demo-user entry is switched by a setting that the server checks. When
+  it is off, the address that creates a demo session does not exist.
 - Secrets live in the settings of the host, never in the code.
 
-The hands-on check at the start of stage 1 covers: Microsoft sign-in without a
-database; the demo-user entry without a database; one session mechanism for
-both; no Microsoft token left after the sign-in; signing out, the end of a
-session and the check of pages on the server; an account without an email
-address. If Better Auth cannot do this in a plain, documented way, the
-fallback is used: no database is added and no sign-in code of our own is
-written to make it fit.
+How it is built:
+
+- Better Auth 1.7.30 without a database, behind `lib/auth`; the screens do
+  not import the library. This is the approved version: another one is taken
+  only by agreement, by the rules of `AGENTS.md`, and after the tests of the
+  ID token check have passed on it.
+- Microsoft: the provider built into the library, with the `common` tenant.
+  The ID token is checked before a session is made: signature, issuer,
+  audience and time. The library does not do this by itself in this flow, so
+  `lib/auth` calls the library's own `verifyProviderIdToken` from the
+  `getUserInfo` option of the provider. When the check fails, no session is
+  made, and there is no path around the check.
+- Demo user: the `anonymous` plugin of the library, loaded only when the
+  setting is on.
+- The sign-in, demo and sign-out buttons call the standard addresses of the
+  library through its own browser client, not through server actions: the
+  rate limit built into the library counts only such calls.
+- Sessions live in cookies and are checked on the server on every protected
+  page. There is no database, no Redis and no other permanent storage. A
+  session does not depend on one server process: every copy of the app that
+  has the same secret accepts it, and a sign-in started on one copy can
+  finish on another.
+- The library is told not to keep the tokens of Microsoft: no account cookie
+  (`storeAccountCookie: false`), and its documented hooks remove the tokens
+  before a record is written.
+
+Known limits, accepted for a demo:
+
+- `verifyProviderIdToken` is exported by the library but is not in its
+  documentation. It is used in `lib/auth` only, and after every update of
+  the library a test must show that broken tokens are still refused.
+- The library keeps records of users, accounts and sessions in the memory of
+  the server process. Records of users and accounts can stay until the
+  process restarts, and every demo sign-in adds one.
+- One session cannot be ended early from the server. A copy of the session
+  cookie made before signing out stays valid until its 24 hours are over.
+- The rate limit counts on each copy of the app separately.
+- Two different Microsoft accounts with the same email address: the second
+  one can be refused (`account_not_linked`).
+- The administrators of another organisation can forbid its people to sign
+  in to an app they do not know. The demo-user entry is their way in.
+
+Still to check:
+
+- when sign-in is built, in stage 1: automated tests that broken ID tokens
+  are refused, for the signature and for each required claim; tests of every
+  sign-in path; the line for Better Auth in `docs/DEPENDENCIES.md`, with the
+  undocumented function named; a sign-in by hand with real Microsoft
+  accounts, a personal one and a work one;
+- on the trial deploy, in stage 1: the header in which the host gives the
+  address of the visitor, set as the only one the rate limit trusts; HTTPS
+  and the cookie attributes in production; a real Microsoft sign-in on the
+  deployed app.
 
 ## Screen sizes
 
@@ -149,12 +204,11 @@ checks the order and the content of the events.
 | Next.js 16 (App Router), React 19, TypeScript, Tailwind, Radix primitives | the same stack as my other project; Radix brings tested keyboard and focus behaviour |
 | `openapi-typescript` + `openapi-fetch` | types only, no generated runtime code to maintain; the spec stays the single source |
 | TanStack Query for server state | accept / reject shown at once and rolled back on failure is its standard case |
-| The mock runs in the browser, as the transport of the typed client: a function from `Request` to `Response` | every visitor has their own data; nothing is stored on a server; any host will do |
+| The mock runs in the browser, as the transport of the typed client: a function from `Request` to `Response` | every visitor has their own data; no demo data is stored on a server; any host will do |
 | The mock applies a change to the newest data in one step, after its delay, and never keeps a copy across a wait. Reset cancels what is still running, and an answer that comes late cannot bring old data back | the demo controls make requests slow on purpose, so two changes at once and a reset in the middle do happen |
 | Demo data is kept in the session storage of the browser, with a version mark | a reload keeps the work and a new visit starts clean; data of an older version, or data that cannot be read, is replaced by the starting set |
-| Mock Service Worker was considered for the mock and set aside | after a hard reload its worker stops answering until the next ordinary reload, and its worker file is not meant for production - a public demo cannot depend on that |
 | The mock logic is plain functions, used by the app and by the tests | the tests and the demo cannot drift apart |
-| Better Auth in its database-free mode. Stage 1 begins with a hands-on check of both entries; `next-auth` 4 is the fallback if the demo-user entry cannot be done without a database | recommended for new projects by the team that maintains Auth.js; no database is needed for this; the choice is checked before anything is built on it |
+| Better Auth without a database, set up as "Sign-in" describes | it meets what this plan asks of sign-in with its own settings, and no database is needed for this |
 | A demo-user entry beside the Microsoft sign-in | some organisations do not let their people sign in to unknown apps; a visitor must always get in |
 | Libraries that shape the architecture sit behind one module of ours: sign-in, the API client, the demo data storage, the stream reader. Radix is used through our own interface components, TanStack Query through the hooks of a feature. React and Tailwind are used directly | replacing one of them changes one module, and nothing is wrapped for the sake of wrapping |
 | Demo-only parts (the mock, the demo controls, the demo-user entry) live in their own folders and are switched by configuration | they can be removed without touching the screens |
@@ -170,14 +224,18 @@ not the first.
 
 | Stage | Done when |
 |---|---|
-| 1. Foundation | the hands-on check of sign-in is done and its result is written into this plan; the rules file and the commands for the agent are in place; the spec is written and linted; types are generated; the mock answers every request and passes the contract test; the demo-user entry and the protected pages work; the case page skeleton reads real data from the mock; CI is green; a trial deploy runs on the host |
+| 1. Foundation | the hands-on check of sign-in is done; the rules file and the commands for the agent are in place; the spec is written and linted; types are generated; the mock answers every request and passes the contract test; both sign-in entries and the protected pages work; the case page skeleton reads real data from the mock; CI is green; a trial deploy runs on the host |
 | 2. Review points | accept, reject, undo, filter, progress, loading / error / retry, the demo controls; component tests; the list works with the keyboard |
 | 3. Chat | history, streamed answer, Stop, Retry, errors, the history kept across a reload; tests; the chat panel on narrow screens |
 | 4. Final pass | both end-to-end flows; the axe check; the screen sizes; README with screenshots and measured load numbers; the final deploy |
 
-Microsoft sign-in needs an app registration in Microsoft Entra. It is wired in
-the stage in which the registration becomes available, and it is checked by
-hand: an automated test cannot sign in to a real Microsoft account.
+Done so far in stage 1: step 1.1, the project scaffold with lint, the type
+check and the build; step 1.2, the hands-on check of sign-in with a personal
+and a work Microsoft account.
+
+Microsoft sign-in needs an app registration in Microsoft Entra, and it exists.
+The sign-in is wired in stage 1 and is checked by hand: an automated test
+cannot sign in to a real Microsoft account.
 
 The two end-to-end flows, each with the axe check on its page:
 
