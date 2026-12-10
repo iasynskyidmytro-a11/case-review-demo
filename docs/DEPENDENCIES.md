@@ -36,6 +36,7 @@ CI, has no such cache.
 | `next` | 16.4.6 | the framework: routing, rendering on the server, the build | MIT | together with `@next/eslint-plugin-next`, the same version | React Router in framework mode; Vite if no server is needed |
 | `react` | 19.3.1 | the interface library | MIT | together with `react-dom`, the same version; `next` names the React versions it accepts | nothing without rewriting the screens |
 | `react-dom` | 19.3.1 | renders React on the server and in the browser | MIT | together with `react` | nothing, it belongs to React |
+| `better-auth` | 1.7.30 | sign-in: sessions in signed cookies with no database, the standard sign-in endpoints, the demo session through its `anonymous` plugin, the limit on sign-in requests | MIT | this version is the one `PLAN.md` approves; another one is taken only by agreement, and only after the tests in `lib/auth` pass on it. A security fix is still taken at once | Auth.js (`next-auth`); MSAL for Node.js with session code of our own |
 
 ## Used in development only
 
@@ -90,6 +91,34 @@ pinned to a commit, and a comment beside it names the release.
 - The WebKit build of Playwright is close to Safari but is not Safari.
 - axe finds only a part of the accessibility problems. A passing check does
   not mean the page meets WCAG; the checks by hand stay.
+
+## The sign-in library
+
+- Better Auth is imported in `lib/auth` only. The rest of the app uses what
+  that module gives out.
+- Two things the library decides by the environment it runs in are named in
+  `lib/auth/server.ts`, so they are the same in development, in tests and in
+  production: the limit on requests is on, and so is the check of where a
+  request comes from. The library would switch the first one off outside
+  production and the second one off in tests.
+- By default the library sends its cookies again to a session that is close
+  to its end, for the browser to keep another 24 hours. That is switched
+  off. The session ends 24 hours after the sign-in in both cases.
+- The session data in the cookie is encrypted (`strategy: "jwe"`). The
+  library chooses that by itself when there is no database; it is named so
+  that an update cannot change it unnoticed, and a test checks the form of
+  the cookie.
+- A request that gives no usable address is still counted by the limit on
+  requests: all such requests share one counter.
+- The library counts requests in the memory of the process, for all of its
+  instances together. Two copies of the app count apart.
+- The Microsoft sign-in, which is not built yet, is planned to call
+  `verifyProviderIdToken` of the library. The function is exported but is
+  not in the documentation of the library. So after every update of the
+  library tests must show that broken ID tokens are still refused.
+- No `server-only` package is installed: a build of Next.js handles that
+  marker by itself. The unit tests give the marker an empty module in
+  `vitest.setup.ts`.
 
 ## Lint and format: two tools, one job each
 
