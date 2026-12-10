@@ -18,7 +18,7 @@ small commits, each one checked in CI.
 | Sign-in with Microsoft accounts | Microsoft Entra ID through Better Auth, plus a "Continue as demo user" entry |
 | An accessible, fast, plain interface | keyboard-only use, focus handling, live regions; WCAG 2.2 AA is the target; an automated axe check |
 | Tests | component tests (Vitest, Testing Library), the contract test, two end-to-end flows (Playwright) |
-| Working with an AI coding agent | `AGENTS.md` - the rules the agent works by, the architecture rules among them; the repeatable commands in `.claude/commands/`; every change passes the same checks in CI; the history of small commits |
+| Working with an AI coding agent | `AGENTS.md` - the rules the agent works by, the architecture rules among them; the repeatable commands in `.claude/skills/`; every change passes the same checks in CI; the history of small commits |
 
 ## In
 

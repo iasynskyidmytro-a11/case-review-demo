@@ -154,6 +154,9 @@ Done:
 - pinned dependencies with a committed lockfile
 - the test tools, with smoke tests of the start page
 - the CI workflow for GitHub Actions
+- two commands for the AI coding assistant in `.claude/skills/`:
+  `/project-verify` runs the checks, `/project-review` reviews a change
+  before it is committed
 
 Not built yet, planned in [PLAN.md](PLAN.md):
 
