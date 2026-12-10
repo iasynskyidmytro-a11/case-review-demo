@@ -87,14 +87,25 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 - `npm run build` needs no setting.
 - The tests need no `.env.local` either. They bring made-up values of
   their own, and no value from a local file reaches them.
-- The Microsoft sign-in is not built yet. Its two settings are required
-  already, so that a configuration which lacks them is found now and not
-  later; until the sign-in exists nothing uses them.
+- The app registration in Microsoft Entra accepts accounts of any
+  organisation and personal Microsoft accounts. Its redirect address, of
+  the "Web" kind, is the address of the app followed by
+  `/api/auth/callback/microsoft`.
 
 ## Sign-in
 
 Built so far is the server side, with no page:
 
+- Microsoft: `POST /api/auth/sign-in/social` gives the address at Microsoft
+  where a work, school or personal account signs in, and Microsoft sends the
+  visitor back to `/api/auth/callback/microsoft`. Only the name and the
+  email are asked for.
+- The ID token of Microsoft is checked before a session is made: signature,
+  issuer, audience and time. A token that fails the check makes no session,
+  and a client cannot hand in a token of its own.
+- An account is known by its id at Microsoft, never by its email. An account
+  with no email signs in as well. No token of Microsoft is kept after the
+  sign-in.
 - Sessions live in two cookies that scripts cannot read; the session data
   in them is encrypted. A session ends 24 hours after the sign-in, and
   using it does not make it longer. No database holds it: every copy of the
@@ -105,13 +116,15 @@ Built so far is the server side, with no page:
   is `false`, that address does not exist.
 - Sign-in requests are limited: three from one address in ten seconds.
 
-Not built yet: the sign-in page, the Microsoft sign-in and the pages that
-need a session.
+Not built yet: the sign-in page and the pages that need a session.
 
 Known limits, accepted for a demo:
 
-- The library keeps records of users and sessions in the memory of the
-  server process until the process restarts. Nothing is stored for good.
+- The library keeps records of users, accounts and sessions in the memory
+  of the server process until the process restarts. Nothing is stored for
+  good.
+- Two different Microsoft accounts with the same email address are never
+  joined: while the process remembers the first one, the second is refused.
 - A copy of the session cookies made before signing out stays valid until
   its 24 hours are over.
 - The limit on sign-in requests counts by the address of the visitor, so it
@@ -186,7 +199,16 @@ of it is replaced by a stub:
   two copies of the app with the same secret and with different ones;
   sign-out; the demo user switched off; the limit on requests; a request
   from another site.
+- `lib/auth/microsoft.test.ts` - the Microsoft sign-in against a stand-in
+  for Microsoft that signs ID tokens with a test key: a valid token; an
+  account with no email; a token with a wrong signature, algorithm,
+  audience, issuer or time, or with a required claim missing; an ID token
+  handed in by a client; the tokens of Microsoft not kept; two accounts
+  that share an email.
 - `instrumentation.test.ts` - a server that stops when a setting is wrong.
+
+No automated test calls Microsoft. A sign-in with real accounts, a personal
+one and a work one, is checked by hand when the sign-in page is built.
 
 ### End-to-end and accessibility tests
 
@@ -245,14 +267,15 @@ Done:
 - the CI workflow for GitHub Actions: it runs on every pull request and on
   every push to `main`
 - the server side of sign-in: checked settings, sessions in cookies, the
-  demo session, the limit on sign-in requests
+  demo session, the Microsoft sign-in with the check of its ID token, the
+  limit on sign-in requests
 - two commands for the AI coding assistant in `.claude/skills/`:
   `/project-verify` runs the checks, `/project-review` reviews a change
   before it is committed
 
 Not built yet, planned in [PLAN.md](PLAN.md):
 
-- the sign-in page and the Microsoft sign-in
+- the sign-in page
 - the case page with the review points and the chat
 - the typed API client and its mock
 - a deployed version

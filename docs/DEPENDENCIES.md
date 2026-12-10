@@ -36,7 +36,7 @@ CI, has no such cache.
 | `next` | 16.4.6 | the framework: routing, rendering on the server, the build | MIT | together with `@next/eslint-plugin-next`, the same version | React Router in framework mode; Vite if no server is needed |
 | `react` | 19.3.1 | the interface library | MIT | together with `react-dom`, the same version; `next` names the React versions it accepts | nothing without rewriting the screens |
 | `react-dom` | 19.3.1 | renders React on the server and in the browser | MIT | together with `react` | nothing, it belongs to React |
-| `better-auth` | 1.7.30 | sign-in: sessions in signed cookies with no database, the standard sign-in endpoints, the demo session through its `anonymous` plugin, the limit on sign-in requests | MIT | this version is the one `PLAN.md` approves; another one is taken only by agreement, and only after the tests in `lib/auth` pass on it. A security fix is still taken at once | Auth.js (`next-auth`); MSAL for Node.js with session code of our own |
+| `better-auth` | 1.7.30 | sign-in: sessions in signed cookies with no database, the standard sign-in endpoints, the Microsoft sign-in through its built-in provider, the demo session through its `anonymous` plugin, the limit on sign-in requests | MIT | this version is the one `PLAN.md` approves; another one is taken only by agreement, and only after the tests in `lib/auth` pass on it. A security fix is still taken at once | Auth.js (`next-auth`); MSAL for Node.js with session code of our own |
 
 ## Used in development only
 
@@ -112,10 +112,21 @@ pinned to a commit, and a comment beside it names the release.
   requests: all such requests share one counter.
 - The library counts requests in the memory of the process, for all of its
   instances together. Two copies of the app count apart.
-- The Microsoft sign-in, which is not built yet, is planned to call
-  `verifyProviderIdToken` of the library. The function is exported but is
-  not in the documentation of the library. So after every update of the
-  library tests must show that broken ID tokens are still refused.
+- In the Microsoft sign-in the library reads the ID token without checking
+  it. `lib/auth/microsoft.ts` therefore calls `verifyProviderIdToken` of the
+  library before the token is read. The function is exported but is not in
+  the documentation of the library. So after every update of the library
+  the tests in `lib/auth/microsoft.test.ts` must show that broken ID tokens
+  are still refused.
+- Three more defaults of the library are switched off for Microsoft. It
+  would ask for `User.Read` and `offline_access` as well and fetch the photo
+  from Microsoft Graph. It would take an ID token that a client hands in.
+  And with no database it would keep the tokens of Microsoft in a cookie and
+  in the record of the account: the cookie is off, and two hooks empty the
+  tokens before a record is written.
+- The library joins a new account to a user who has the same confirmed
+  email. That is off: an email is never marked as confirmed, and linking is
+  switched off as well.
 - No `server-only` package is installed: a build of Next.js handles that
   marker by itself. The unit tests give the marker an empty module in
   `vitest.setup.ts`.

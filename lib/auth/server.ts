@@ -1,6 +1,7 @@
 import "server-only";
 import { betterAuth } from "better-auth";
 import { anonymous } from "better-auth/plugins/anonymous";
+import { microsoftProvider } from "@/lib/auth/microsoft";
 import { type Env, getEnv } from "@/lib/env";
 
 const SESSION_SECONDS = 60 * 60 * 24;
@@ -15,11 +16,39 @@ export type Auth = {
   getSession: (headers: Headers) => Promise<CurrentSession | null>;
 };
 
+const NO_TOKENS = {
+  accessToken: null,
+  refreshToken: null,
+  idToken: null,
+  accessTokenExpiresAt: null,
+  refreshTokenExpiresAt: null,
+};
+
 export function createAuth(env: Env): Auth {
   const auth = betterAuth({
     secret: env.authSecret,
     baseURL: env.authUrl,
     telemetry: { enabled: false },
+    socialProviders: { microsoft: microsoftProvider(env) },
+    account: {
+      // Without a database the library would keep the tokens of Microsoft
+      // in a cookie.
+      storeAccountCookie: false,
+      // The library joins accounts by email; here an email proves nothing.
+      accountLinking: { enabled: false },
+    },
+    databaseHooks: {
+      account: {
+        create: {
+          before: (account) =>
+            Promise.resolve({ data: { ...account, ...NO_TOKENS } }),
+        },
+        update: {
+          before: (account) =>
+            Promise.resolve({ data: { ...account, ...NO_TOKENS } }),
+        },
+      },
+    },
     session: {
       expiresIn: SESSION_SECONDS,
       disableSessionRefresh: true,
