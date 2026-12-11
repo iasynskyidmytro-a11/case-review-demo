@@ -37,6 +37,12 @@ jobs:
       - name: Check for known vulnerabilities
         run: npm audit
 
+      - name: Lint the API spec
+        run: npm run api:lint
+
+      - name: Check that the generated API client is current
+        run: npm run api:check
+
       # Before ESLint: a type error is easier to read from the type check.
       - name: Type check
         run: npm run typecheck

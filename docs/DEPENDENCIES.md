@@ -17,6 +17,11 @@ line (`AGENTS.md`, "Architecture", rule 8).
 - `npm audit` reports no known vulnerability.
 - The dependency tree is clean: `npm install` and `npm ci` print no peer
   warning and `npm ls` ends without an error. No install is forced.
+- `allowScripts` in `package.json` says whether a package may run its
+  script at install time. So far it holds one decision: `esbuild`, which
+  Orval brings, is refused, and works without the script. `esbuild` is not
+  the only package that has such a script; it is the only one with a
+  decision written down.
 
 To update a package: read its release notes and check the date of the
 release, install the exact version (`npm install <package>@<version>`), run
@@ -65,6 +70,8 @@ CI, has no such cache.
 | `@testing-library/user-event` | 14.6.13 | plays what a user does in a component test: typing, clicks, the keyboard | MIT | inside the 14 line as usual | `fireEvent` of Testing Library, which sends one event at a time |
 | `@playwright/test` | 1.65.1 | the end-to-end tests in Chromium, Firefox and WebKit (`npm run e2e`) | Apache-2.0 | together with `playwright-core`, the same version; then run `npx playwright install`, because every version has its own browser builds | Cypress; WebdriverIO |
 | `playwright-core` | 1.65.1 | `@axe-core/playwright` asks for it as a peer. It is a direct dependency so that the project has one copy of it | Apache-2.0 | together with `@playwright/test`, the same version | nothing, it belongs to Playwright |
+| `orval` | 8.52.0 | generates the API client in `lib/api/generated` from the spec (`npm run api:generate`) and checks that it is current (`npm run api:check`). Nothing of it runs in the app: the generated files import no package | MIT | read the release notes, generate again and read the difference in the generated files as a change of its own; then the tests in `lib/api` must pass | `@hey-api/openapi-ts`; `openapi-typescript` with `openapi-fetch`, which get no further updates |
+| `@redocly/cli` | 2.84.0 | lints the spec (`npm run api:lint`) with the rules in `redocly.yaml` | MIT | a new version can bring new rules, so the lint can start to fail on the same spec | Spectral (`@stoplight/spectral-cli`) |
 | `@axe-core/playwright` | 4.14.1 | the accessibility check inside the end-to-end tests; it brings `axe-core`, which holds the rules | MPL-2.0 | a new version can bring new rules, so the check can start to fail on old code | `axe-core` loaded into the page by hand |
 
 ## Used by CI
@@ -141,6 +148,78 @@ pinned to a commit, and a comment beside it names the release.
   marker by itself. The unit tests give the marker an empty module in
   `vitest.setup.ts`.
 
+## The API client and its generator
+
+- The spec, `openapi/case-review.yaml`, is the single source. Orval reads
+  it by `orval.config.ts` and writes two files into `lib/api/generated`:
+  the types and the client. They are committed and never edited by hand.
+- Why Orval: it is maintained, it accepts TypeScript 6, and its `fetch`
+  client reads an answer stream. `openapi-typescript` 7.13.0 asks for
+  TypeScript 5, and its project said on 2026-11-29 that it gets no further
+  updates; `openapi-fetch` belongs to the same project.
+- Version 8.52.0 is the first that reads a `text/event-stream` answer as a
+  stream: an older one waits for the whole answer and gives it as text. It
+  came out on 2026-12-05, so it has not been out for a while. It is taken
+  because the contract has two stream requests, and the tests in
+  `lib/api/client.test.ts` cover what the project relies on.
+- The generated code is imported in `lib/api/client.ts` only. That module
+  gives the client its transport, a function from `Request` to `Response`,
+  and the base address. The rest of the app imports `lib/api/client`.
+- `npm run api:check` runs Orval with `--outdated`: it compares the
+  committed files with what the spec gives, writes nothing and fails on a
+  file that is out of date or missing, and on a file in that folder that
+  the spec does not produce.
+- Orval formats what it writes with the Biome of the project
+  (`formatter: "biome"`), so the files pass the format check.
+- The stream reader gives the data of an event and drops its name. So the
+  contract repeats the name inside the data, in `type`.
+- The reader connects again by itself after a break of a `GET` stream. It
+  does not do that for a `POST` stream unless a call asks for it with
+  `reconnect: true`. Both stream requests are `POST`, and no call here
+  passes that option: connecting again would send the message twice.
+- By default the client puts an id into a path as it is, so an id such as
+  `demo/chat/messages` would turn a request into one for another path.
+  Two things stop that. Orval is told to escape every path parameter
+  (`urlEncodeParameters`). Escaping does not help against `.` and `..`,
+  which a URL reads as steps in the path, so `lib/api/client.ts` also
+  refuses a path that holds anything but letters, digits and hyphens
+  between its slashes: what the spec allows in an id. Such a request is
+  thrown as a `RangeError` and never reaches the transport. The length of
+  an id and the form of a message id are not checked in the browser: by
+  the contract a server answers those with 400, and an id of the right
+  form that names nothing with 404.
+
+Limits of the generated client, which the code that calls it has to know:
+
+- The type of a result lists the statuses of the spec, but the client
+  hands over whatever status arrives. An answer the spec does not name,
+  such as a 500 to a `GET` or a 503 of a host, comes back as a result as
+  well, with `data` typed as if it were another answer. So success is
+  decided by the success status that is expected, 200 or 204, and every
+  other status is a failure. Checking only for the error statuses of the
+  spec would take such an answer for a success.
+- An ordinary request that gets an answer with no body, where the spec
+  promises one, gives `{}` as its `data`, also where the type is a list.
+- An ordinary request reads every body as JSON, whatever its status and
+  content type. A body that is not valid JSON, such as the error page of a
+  proxy, makes it throw a `SyntaxError`.
+- A stream request does not throw there. With an error status it gives a
+  result whose `data` is the text of the body, though the type calls it a
+  problem. With a success status and a content type other than
+  `text/event-stream` it gives a stream that ends at once with no event,
+  which a caller sees as an end without `done`.
+- The client does not check an answer against the spec while the app
+  runs: an answer is trusted to have the form its type says.
+
+More about the tools:
+
+- Orval brings `esbuild`, which asks to run a script at install time.
+  `allowScripts` in `package.json` refuses it; `esbuild` works without it.
+- Redocly CLI lints with its `recommended-strict` rules: the recommended
+  ones, each raised to an error. `.redocly.lint-ignore.yaml` holds the one
+  place where a rule is passed over, with the reason. The tool reports its
+  use to its maker by default; `redocly.yaml` switches that off.
+
 ## Lint and format: two tools, one job each
 
 | Tool | What it checks |
@@ -175,8 +254,10 @@ and no problem was reported by both.
   generates. `npm run lint:eslint` generates them first; without them a
   page with typed route props gets false errors.
 - Biome does not touch Markdown: the documents are written by hand.
-- Generated files are kept out of both tools but stay in the type check.
-  Generated API types get their exclusion when they appear.
+- Files that Next.js and the test tools write for themselves are kept out
+  of both tools. The generated API client is not: Biome formats and checks
+  it, the type check covers it, and ESLint checks it with five rules off,
+  each with its reason in `eslint.config.mjs`.
 
 ### When to look again
 

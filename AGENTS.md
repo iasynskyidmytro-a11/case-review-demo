@@ -58,14 +58,17 @@ starts them; the agent does not start them by itself. The usual order is
    name the maintained library that does the job and say why it does not fit.
 2. Libraries that shape the architecture sit behind one module of ours:
    sign-in in `lib/auth`, the API client in `lib/api`, the demo data storage
-   and the stream reader in modules of their own. Screens import our modules,
-   never these libraries. Replacing one of them changes that module and its
-   settings, not the screens.
+   in a module of its own. The reader of the answer stream is part of the
+   generated API client, so it sits in `lib/api` as well. Screens import our
+   modules, never these libraries and never the generated files. Replacing
+   one of them changes that module and its settings, not the screens.
 3. Other libraries are not wrapped for the sake of wrapping. Radix is used
    through our own components in `components/ui`, TanStack Query through the
    hooks of a feature. React and Tailwind are used directly.
-4. The OpenAPI spec is the single source for the API. Generated types are
-   never edited by hand; a change to the API starts in the spec.
+4. The OpenAPI spec is the single source for the API. Generated code, all of
+   it - the types, the client and its stream reader - is never edited by
+   hand; a change to the API starts in the spec, and the code is generated
+   again from it.
 5. The mock is a function from `Request` to `Response`, written from the
    spec. It is the transport of the typed client in the demo and in the
    tests; the app does not know whether it talks to the mock or to a server.
@@ -146,7 +149,8 @@ starting set instead of breaking the page.
 ## Done means
 
 Lint, the format check, the type check, the tests, the spec lint, the check
-that the generated types are current and the accessibility check all pass.
+that the generated API client is current and the accessibility check all
+pass.
 The commands are added to this file together with the project scaffold.
 
 Lint and the format check pass with no errors and no warnings: a warning
@@ -159,6 +163,12 @@ formatting and the order of imports.
 
 The commands that exist so far:
 
+- `npm run api:lint` - the spec lint (Redocly CLI on
+  `openapi/case-review.yaml`; a warning fails it)
+- `npm run api:generate` - writes the API client in `lib/api/generated` from
+  the spec (Orval). Run it after every change to the spec
+- `npm run api:check` - the check that the generated client is current: it
+  compares the files with what the spec gives and writes nothing
 - `npm run lint` - ESLint, then Biome with the format check
 - `npm run lint:eslint` - ESLint alone
 - `npm run lint:biome` - Biome alone
@@ -176,8 +186,9 @@ The commands that exist so far:
   accessibility check in Chromium, Firefox and WebKit (Playwright with axe;
   the files are `e2e/*.spec.ts`)
 - `npm run e2e:ui` - the same tests in the interactive mode of Playwright
-- `npm run check` - every check above in one run: the type check, the lint,
-  the unit and component tests, the build and the end-to-end tests
+- `npm run check` - every check above in one run: the spec lint, the check
+  of the generated client, the type check, the lint, the unit and component
+  tests, the build and the end-to-end tests
 
 CI runs the same commands on every pull request and on every push to `main`,
 with `npm audit` before them. A check that passed on one computer says
