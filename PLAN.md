@@ -14,7 +14,7 @@ small commits. Every task is built in a branch of its own and goes into
 
 | Skill | Where to look |
 |---|---|
-| A typed client generated from an OpenAPI spec | `openapi/case-review.yaml` -> `openapi-typescript` -> `openapi-fetch`; CI fails when the generated types are stale |
+| A typed client generated from an OpenAPI spec | `openapi/case-review.yaml` -> Orval -> the client in `lib/api/generated`, used through `lib/api`; CI fails when the generated client is stale |
 | Building against a mock of the API | the mock is written from the same spec, and a contract test checks every answer of it against the spec; one setting points the client at a real server instead |
 | Sign-in with Microsoft accounts | Microsoft Entra ID through Better Auth, plus a "Continue as demo user" entry |
 | An accessible, fast, plain interface | keyboard-only use, focus handling, live regions; WCAG 2.2 AA is the target; an automated axe check |
@@ -176,9 +176,14 @@ Base path `/v1`, as in the spec. Errors use `application/problem+json`.
 
 The chat answer is a stream of events: `delta` (a piece of text), `done` and
 `error`. It is read with `fetch`, because `EventSource` cannot send a `POST`,
-and parsed by a maintained library, not by code of our own. Every message has
-an id. A stream that ends without `done` is an error. The contract test also
-checks the order and the content of the events.
+and parsed by the generated client, not by code of our own. The reader hands
+over the data of an event and not its name, so the data repeats the name in
+`type`. After a break the reader does not connect a `POST` stream again by
+itself: that is off unless a call passes `reconnect: true`, and the app never
+passes it. Every message has an id, and the client makes the id of a message
+of the user, so asking again for an answer cannot store that message twice. A
+stream that ends without `done` is an error. The contract test also checks
+the order and the content of the events.
 
 ## Chat behaviour
 
@@ -198,7 +203,8 @@ checks the order and the content of the events.
 | Decision | Reason |
 |---|---|
 | Next.js 16 (App Router), React 19, TypeScript, Tailwind, Radix primitives | the same stack as my other project; Radix brings tested keyboard and focus behaviour |
-| `openapi-typescript` + `openapi-fetch` | types only, no generated runtime code to maintain; the spec stays the single source |
+| Orval generates the types and the `fetch` client from the spec. The generated files are committed, never edited by hand, and CI checks that they are current | it is maintained, it accepts the TypeScript of this project, and its client reads the answer stream as well, so no stream parser of our own is needed. The spec stays the single source |
+| The generated client is given its transport once, in `lib/api`: a function from `Request` to `Response` | the mock of the demo, a test and a real server are connected in the same place, and the generated code does not know which one answers |
 | TanStack Query for server state | accept / reject shown at once and rolled back on failure is its standard case |
 | The mock runs in the browser, as the transport of the typed client: a function from `Request` to `Response` | every visitor has their own data; no demo data is stored on a server; any host will do |
 | The mock applies a change to the newest data in one step, after its delay, and never keeps a copy across a wait. Reset cancels what is still running, and an answer that comes late cannot bring old data back | the demo controls make requests slow on purpose, so two changes at once and a reset in the middle do happen |
@@ -206,7 +212,7 @@ checks the order and the content of the events.
 | The mock logic is plain functions, used by the app and by the tests | the tests and the demo cannot drift apart |
 | Better Auth without a database, set up as "Sign-in" describes | it meets what this plan asks of sign-in with its own settings, and no database is needed for this |
 | A demo-user entry beside the Microsoft sign-in | some organisations do not let their people sign in to unknown apps; a visitor must always get in |
-| Libraries that shape the architecture sit behind one module of ours: sign-in, the API client, the demo data storage, the stream reader. Radix is used through our own interface components, TanStack Query through the hooks of a feature. React and Tailwind are used directly | replacing one of them changes one module, and nothing is wrapped for the sake of wrapping |
+| Libraries that shape the architecture sit behind one module of ours: sign-in, the API client together with its reader of the answer stream, the demo data storage. Radix is used through our own interface components, TanStack Query through the hooks of a feature. React and Tailwind are used directly | replacing one of them changes one module, and nothing is wrapped for the sake of wrapping |
 | Demo-only parts (the mock, the demo controls, the demo-user entry) live in their own folders and are switched by configuration | they can be removed without touching the screens |
 | Pinned versions of supported releases that have been out for a while; the lockfile is committed, the Node version is fixed, CI runs `npm audit` | fewer surprises than with the newest ones, and a known state to return to |
 | Nothing host-specific in the code, and a trial deploy in stage 1 | the host can be changed without a rewrite, and a problem with sign-in on the host shows early |
@@ -221,7 +227,7 @@ not the first.
 
 | Stage | Done when |
 |---|---|
-| 1. Foundation | the hands-on check of sign-in is done; the rules file and the commands for the agent are in place; the spec is written and linted; types are generated; the mock answers every request and passes the contract test; both sign-in entries and the protected pages work; the case page skeleton reads real data from the mock; CI is green; a trial deploy runs on the host |
+| 1. Foundation | the hands-on check of sign-in is done; the rules file and the commands for the agent are in place; the spec is written and linted; the client is generated; the mock answers every request and passes the contract test; both sign-in entries and the protected pages work; the case page skeleton reads real data from the mock; CI is green; a trial deploy runs on the host |
 | 2. Review points | accept, reject, undo, filter, progress, loading / error / retry, the demo controls; component tests; the list works with the keyboard |
 | 3. Chat | history, streamed answer, Stop, Retry, errors, the history kept across a reload; tests; the chat panel on narrow screens |
 | 4. Final pass | both end-to-end flows; the axe check; the screen sizes; README with screenshots and measured load numbers; the final deploy |
@@ -232,7 +238,9 @@ and a work Microsoft account; step 1.3, the engineering tooling: the test
 tools, CI and the commands for the agent; step 1.4, sign-in: both entries,
 the session check on the case page and sign-out, checked by hand on a local
 run with a personal Microsoft account, a work one and one that has no email
-address.
+address; step 1.5, the API contract: the spec with its lint, the generated
+client behind `lib/api` with the check that it is current, and the TanStack
+Query provider around the case pages.
 
 Microsoft sign-in needs an app registration in Microsoft Entra, and it exists.
 The sign-in is checked by hand, by the steps in the README: an automated test

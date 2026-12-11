@@ -1,0 +1,5 @@
+# The recommended rules, with every warning raised to an error.
+extends:
+  - recommended-strict
+
+telemetry: off

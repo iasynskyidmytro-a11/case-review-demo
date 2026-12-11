@@ -1,0 +1,723 @@
+openapi: 3.1.1
+info:
+  title: Case Review Demo API
+  version: 1.0.0
+  summary: The API behind the case page of the Case Review Demo.
+  description: |
+    The contract of a portfolio demo, not the API of a real firm. The cases,
+    the clients and the figures are invented, and the wording of the review
+    points is illustrative, not tax advice.
+
+    The typed client in `lib/api/generated` is generated from this file, and
+    the mock of the demo is written from it. A change to the API starts here.
+
+    Errors are `application/problem+json` documents (RFC 9457); see the
+    `Problem` schema.
+
+    An id in a path that is too long or does not have the form this contract
+    asks for is answered with 400. An id that has the right form but names
+    nothing that exists is answered with 404.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: /v1
+    description: >-
+      The base path. In the demo a mock in the browser answers these
+      requests, so they never leave the page.
+# No authentication here: the server of the app checks who may open a page.
+security: []
+tags:
+  - name: cases
+    description: The case that is under review.
+  - name: review-points
+    description: The points the system raised for a case, and the decisions on them.
+  - name: chat
+    description: The chat beside the review points.
+  - name: demo
+    description: Controls that exist only in the demo.
+paths:
+  /cases/{caseId}:
+    parameters:
+      - $ref: "#/components/parameters/CaseId"
+    get:
+      operationId: getCase
+      summary: Get the case header
+      description: >-
+        The data for the header of the case page. The progress count is not
+        part of it: the page counts the decided points of the list.
+      tags: [cases]
+      responses:
+        "200":
+          description: The case.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Case"
+              examples:
+                demo:
+                  summary: The demo case
+                  value:
+                    id: demo
+                    clientName: Demo Joinery Pty Ltd
+                    financialYear: 2025
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /cases/{caseId}/review-points:
+    parameters:
+      - $ref: "#/components/parameters/CaseId"
+    get:
+      operationId: listReviewPoints
+      summary: List the review points
+      description: >-
+        All review points of the case, in the order the page shows them. A
+        case with no points answers with an empty list.
+      tags: [review-points]
+      responses:
+        "200":
+          description: The review points.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReviewPoint"
+              examples:
+                twoPoints:
+                  summary: One open point and one rejected point
+                  value:
+                    - id: rp-1
+                      title: Motor vehicle expenses are up 48% on last year
+                      finding: >-
+                        The ledger shows $18,450.00 against $12,470.00 last
+                        year, and no logbook is on file.
+                      figure:
+                        label: Motor vehicle expenses
+                        amountCents: 1845000
+                      document:
+                        name: General ledger FY2025.xlsx
+                        location: Sheet "Expenses", row 42
+                      suggestion: Ask the client for the logbook before the deduction is claimed.
+                      decision: null
+                    - id: rp-2
+                      title: Superannuation was paid after the due date
+                      finding: >-
+                        The June quarter contribution of $3,120.00 left the
+                        bank account on 31 July 2025.
+                      figure:
+                        label: Superannuation paid late
+                        amountCents: 312000
+                      document:
+                        name: Payroll summary June 2025.pdf
+                        location: Page 3
+                      suggestion: Treat the late payment as not deductible this year.
+                      decision:
+                        outcome: rejected
+                        note: The client says it was paid on time through a clearing house. Receipt requested.
+                        decidedAt: "2025-08-14T03:20:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /cases/{caseId}/review-points/{pointId}/decision:
+    parameters:
+      - $ref: "#/components/parameters/CaseId"
+      - $ref: "#/components/parameters/PointId"
+    put:
+      operationId: putReviewPointDecision
+      summary: Accept or reject the suggestion
+      description: |
+        Sets the decision on a review point and answers with the point as it
+        is now.
+
+        The request is idempotent, so it is safe to send again after a
+        failure: when the same decision is already stored nothing changes,
+        `decidedAt` included. A different decision replaces the stored one.
+
+        A note is allowed only with `rejected`. A note sent with `accepted`
+        is refused with 400.
+      tags: [review-points]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecisionInput"
+            examples:
+              accept:
+                summary: Accept
+                value:
+                  outcome: accepted
+              rejectWithNote:
+                summary: Reject with a note
+                value:
+                  outcome: rejected
+                  note: The client says it was paid on time through a clearing house. Receipt requested.
+      responses:
+        "200":
+          description: The review point with its decision.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewPoint"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    delete:
+      operationId: deleteReviewPointDecision
+      summary: Undo the decision
+      description: >-
+        Removes the decision, so the point is open again. The request is
+        idempotent: a point that has no decision answers 204 as well.
+      tags: [review-points]
+      responses:
+        "204":
+          description: The point has no decision.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /cases/{caseId}/chat/messages:
+    parameters:
+      - $ref: "#/components/parameters/CaseId"
+    get:
+      operationId: listChatMessages
+      summary: Get the chat history
+      description: >-
+        The messages of the user and the finished answers, oldest first. An
+        answer that was stopped or that failed is not stored, so a message of
+        the user can be in the history with no answer after it.
+      tags: [chat]
+      responses:
+        "200":
+          description: The history. An empty list when nothing was sent yet.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChatMessage"
+              examples:
+                oneExchange:
+                  summary: A question and its answer
+                  value:
+                    - id: 3f0c1c5e-8a55-4d0b-9b1e-0d6c1a2f4e10
+                      role: user
+                      text: Why is the motor vehicle figure flagged?
+                      createdAt: "2025-08-14T03:21:05Z"
+                    - id: 9a7b2d14-55c3-4f6e-8d21-7b3e5c9f0a42
+                      role: assistant
+                      text: It is 48% higher than last year and no logbook is on file.
+                      createdAt: "2025-08-14T03:21:09Z"
+                      inReplyTo: 3f0c1c5e-8a55-4d0b-9b1e-0d6c1a2f4e10
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      operationId: sendChatMessage
+      summary: Send a message and get the answer as a stream
+      description: |
+        Stores the message of the user, then answers it as a stream of
+        events.
+
+        The client makes the id of its message, a UUID, so it knows the id
+        even when no response comes back. The message is stored as soon as
+        the request is accepted, before the first event is sent.
+
+        Refused with 409:
+
+        - `message-exists` - a message with this id is already stored. It is
+          not stored a second time. This is checked first.
+        - `answer-in-progress` - another answer is being streamed for this
+          case. One answer at a time.
+
+        When the stream breaks, at any moment, the message of the user is
+        already stored. The client does not send it again: it asks for the
+        answer with `requestChatAnswer`.
+
+        When the request fails before any response arrives, the client
+        cannot know whether the message was stored. It asks for the answer
+        with `requestChatAnswer` all the same. `message-not-found` there
+        means the message never arrived, and only then does the client send
+        this request again, with the same id. Either way a message of the
+        user is stored at most once.
+      tags: [chat]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatMessageInput"
+            examples:
+              question:
+                summary: A question
+                value:
+                  id: 3f0c1c5e-8a55-4d0b-9b1e-0d6c1a2f4e10
+                  text: Why is the motor vehicle figure flagged?
+      responses:
+        "200":
+          $ref: "#/components/responses/ChatAnswerStream"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /cases/{caseId}/chat/messages/{messageId}/answer:
+    parameters:
+      - $ref: "#/components/parameters/CaseId"
+      - $ref: "#/components/parameters/MessageId"
+    post:
+      operationId: requestChatAnswer
+      summary: Ask again for the answer to a stored message
+      description: |
+        Answers a message of the user that is already stored, as the same
+        stream of events as `sendChatMessage`. It never stores a message of
+        the user, so a retry cannot make a duplicate.
+
+        Refused with 404 `message-not-found` when no message of the user has
+        this id: the original request never arrived, or the id belongs to an
+        answer.
+
+        Refused with 409:
+
+        - `answer-exists` - the message already has a finished answer. The
+          client reads the history instead.
+        - `answer-in-progress` - an answer is being streamed for this case.
+      tags: [chat]
+      responses:
+        "200":
+          $ref: "#/components/responses/ChatAnswerStream"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /demo/reset:
+    post:
+      operationId: resetDemo
+      summary: Put the demo data back
+      description: >-
+        Restores the starting state: every decision is removed and the chat
+        history is emptied. A request that is still running when the reset
+        comes changes nothing after it, and an answer that is being streamed
+        stops.
+      tags: [demo]
+      responses:
+        "204":
+          description: The demo data is the starting set again.
+
+components:
+  parameters:
+    CaseId:
+      name: caseId
+      in: path
+      required: true
+      description: The id of the case.
+      schema:
+        $ref: "#/components/schemas/ResourceId"
+      example: demo
+    PointId:
+      name: pointId
+      in: path
+      required: true
+      description: The id of the review point.
+      schema:
+        $ref: "#/components/schemas/ResourceId"
+      example: rp-1
+    MessageId:
+      name: messageId
+      in: path
+      required: true
+      description: The id of a message of the user.
+      schema:
+        type: string
+        format: uuid
+      example: 3f0c1c5e-8a55-4d0b-9b1e-0d6c1a2f4e10
+
+  responses:
+    BadRequest:
+      description: >-
+        The request is not valid: an id in the path is too long or does not
+        have the form this contract asks for, or the body does not follow
+        the contract. The code is `invalid-request`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            invalidId:
+              summary: An id that does not have the right form
+              value:
+                title: The request is not valid
+                status: 400
+                code: invalid-request
+                detail: The id of a message must be a UUID.
+            invalidRequest:
+              summary: A note sent with an accepted decision
+              value:
+                title: The request is not valid
+                status: 400
+                code: invalid-request
+                detail: A note is allowed only with a rejected decision.
+    NotFound:
+      description: >-
+        The ids have the right form, but the case, the review point or the
+        message does not exist. The code says which: `case-not-found`,
+        `review-point-not-found` or `message-not-found`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            caseNotFound:
+              summary: No such case
+              value:
+                title: The case was not found
+                status: 404
+                code: case-not-found
+    Conflict:
+      description: >-
+        The request does not fit the present state of the chat. The code is
+        `message-exists`, `answer-in-progress` or `answer-exists`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            answerInProgress:
+              summary: Another answer is being streamed
+              value:
+                title: An answer is already in progress
+                status: 409
+                code: answer-in-progress
+    ServerError:
+      description: >-
+        The change was not saved. The code is `server-error`. In the demo the
+        control "fail the next save" produces this answer.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            saveFailed:
+              summary: A save that failed
+              value:
+                title: The change was not saved
+                status: 500
+                code: server-error
+    ChatAnswerStream:
+      description: |
+        The answer, as a stream of server-sent events.
+
+        Every event has a name in its `event` field and one JSON object in
+        its `data` field. The object repeats the name in `type`, so a reader
+        that is given only the data can still tell the events apart.
+
+        Order of the events:
+
+        1. Zero or more `delta` events, each with the next piece of the text.
+        2. One last event: `done` with the finished answer, or `error` with a
+           problem.
+        3. The server closes the stream. Nothing follows the last event.
+
+        Rules:
+
+        - The text of the message in `done` is the texts of the `delta`
+          events joined in order.
+        - The answer is stored at the moment `done` is sent. After `error`
+          nothing is stored.
+        - A stream that closes before `done` or `error` has failed. The
+          client treats it as an error and keeps the text it has received.
+        - When the client closes the connection the answer stops, and
+          nothing changes afterwards: no answer is stored.
+        - The events carry no `id` and no `retry` field. A stream cannot be
+          resumed, and a reader must not connect again by itself: that would
+          send the request a second time. Asking again is a request of its
+          own, `requestChatAnswer`.
+
+        The stream of one answer:
+
+        ```text
+        event: delta
+        data: {"type":"delta","text":"It is 48% higher "}
+
+        event: delta
+        data: {"type":"delta","text":"than last year."}
+
+        event: done
+        data: {"type":"done","message":{"id":"9a7b2d14-55c3-4f6e-8d21-7b3e5c9f0a42","role":"assistant","text":"It is 48% higher than last year.","createdAt":"2025-08-14T03:21:09Z","inReplyTo":"3f0c1c5e-8a55-4d0b-9b1e-0d6c1a2f4e10"}}
+        ```
+
+        The schema below describes the JSON in the `data` field of one event,
+        not the whole body. It cannot express the order of the events or how
+        the stream ends, so checking a message against the schema does not
+        check the stream. The order and the end are checked by tests that
+        read a stream.
+      content:
+        text/event-stream:
+          schema:
+            $ref: "#/components/schemas/ChatStreamEvent"
+
+  schemas:
+    ResourceId:
+      description: >-
+        The id of a case or of a review point: letters, digits and hyphens
+        only, so no id can change the path it is put into.
+      type: string
+      pattern: ^[A-Za-z0-9-]+$
+      maxLength: 64
+
+    Case:
+      description: The header of a case.
+      type: object
+      required: [id, clientName, financialYear]
+      properties:
+        id:
+          $ref: "#/components/schemas/ResourceId"
+        clientName:
+          description: The name of the client. Invented in the demo.
+          type: string
+          examples: [Demo Joinery Pty Ltd]
+        financialYear:
+          description: >-
+            The year in which the financial year ends: 2025 means 1 July 2024
+            to 30 June 2025.
+          type: integer
+          examples: [2025]
+
+    ReviewPoint:
+      description: Something the system found in the documents of a case, with a suggested next step.
+      type: object
+      required: [id, title, finding, figure, document, suggestion, decision]
+      properties:
+        id:
+          $ref: "#/components/schemas/ResourceId"
+        title:
+          description: The point in one line.
+          type: string
+        finding:
+          description: What was found.
+          type: string
+        figure:
+          $ref: "#/components/schemas/Figure"
+        document:
+          $ref: "#/components/schemas/DocumentReference"
+        suggestion:
+          description: The suggested next step.
+          type: string
+        decision:
+          description: The decision of the accountant, or null while the point is open.
+          oneOf:
+            - $ref: "#/components/schemas/Decision"
+            - type: "null"
+
+    Figure:
+      description: The figure a review point is about.
+      type: object
+      required: [label, amountCents]
+      properties:
+        label:
+          description: What the figure is.
+          type: string
+          examples: [Motor vehicle expenses]
+        amountCents:
+          description: The amount in cents of an Australian dollar, so nothing is lost to rounding.
+          type: integer
+          examples: [1845000]
+
+    DocumentReference:
+      description: The document a figure comes from.
+      type: object
+      required: [name]
+      properties:
+        name:
+          description: The file name of the document.
+          type: string
+          examples: [General ledger FY2025.xlsx]
+        location:
+          description: The place in the document, such as a page, a sheet or a row.
+          type: string
+          examples: ['Sheet "Expenses", row 42']
+
+    DecisionOutcome:
+      description: What the accountant decided about the suggested next step.
+      type: string
+      enum: [accepted, rejected]
+
+    DecisionInput:
+      description: A decision to store.
+      type: object
+      required: [outcome]
+      properties:
+        outcome:
+          $ref: "#/components/schemas/DecisionOutcome"
+        note:
+          description: Why the suggestion is rejected. Allowed only with `rejected`.
+          type: string
+          minLength: 1
+          maxLength: 500
+
+    Decision:
+      description: A stored decision.
+      type: object
+      required: [outcome, decidedAt]
+      properties:
+        outcome:
+          $ref: "#/components/schemas/DecisionOutcome"
+        note:
+          description: The note of a rejection, when one was given.
+          type: string
+        decidedAt:
+          description: When the decision was stored.
+          type: string
+          format: date-time
+
+    ChatRole:
+      description: Who wrote a chat message.
+      type: string
+      enum: [user, assistant]
+
+    ChatMessageInput:
+      description: A message of the user to store and answer.
+      type: object
+      required: [id, text]
+      properties:
+        id:
+          description: Made by the client, so a retry can name the message.
+          type: string
+          format: uuid
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+
+    ChatMessage:
+      description: A stored chat message.
+      type: object
+      required: [id, role, text, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        role:
+          $ref: "#/components/schemas/ChatRole"
+        text:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        inReplyTo:
+          description: >-
+            On an answer, the id of the message of the user it answers. A
+            message of the user does not have this field.
+          type: string
+          format: uuid
+
+    ChatDeltaEvent:
+      description: The data of a `delta` event - the next piece of the answer.
+      type: object
+      required: [type, text]
+      properties:
+        type:
+          type: string
+          const: delta
+        text:
+          type: string
+
+    ChatDoneEvent:
+      description: The data of a `done` event - the finished answer, as it is stored.
+      type: object
+      required: [type, message]
+      properties:
+        type:
+          type: string
+          const: done
+        message:
+          $ref: "#/components/schemas/ChatMessage"
+
+    ChatErrorEvent:
+      description: >-
+        The data of an `error` event - the answer failed after the stream
+        had started. The code of the problem is `answer-failed`.
+      type: object
+      required: [type, problem]
+      properties:
+        type:
+          type: string
+          const: error
+        problem:
+          $ref: "#/components/schemas/Problem"
+
+    ChatStreamEvent:
+      description: The JSON in the `data` field of one event of the answer stream.
+      oneOf:
+        - $ref: "#/components/schemas/ChatDeltaEvent"
+        - $ref: "#/components/schemas/ChatDoneEvent"
+        - $ref: "#/components/schemas/ChatErrorEvent"
+      discriminator:
+        propertyName: type
+        mapping:
+          delta: "#/components/schemas/ChatDeltaEvent"
+          done: "#/components/schemas/ChatDoneEvent"
+          error: "#/components/schemas/ChatErrorEvent"
+
+    ProblemCode:
+      description: |
+        What went wrong, for the client to act on:
+
+        - `invalid-request` - 400, an id or a body does not follow this contract
+        - `case-not-found`, `review-point-not-found`, `message-not-found` - 404
+        - `message-exists`, `answer-in-progress`, `answer-exists` - 409
+        - `server-error` - 500
+        - `answer-failed` - only inside an `error` event of the answer stream
+      type: string
+      enum:
+        - invalid-request
+        - case-not-found
+        - review-point-not-found
+        - message-not-found
+        - message-exists
+        - answer-in-progress
+        - answer-exists
+        - server-error
+        - answer-failed
+
+    Problem:
+      description: >-
+        An error in the format of RFC 9457. The `type` member of the RFC is
+        not sent, which by the RFC means `about:blank`: a problem type needs
+        a stable address, and the demo has none. The kind of the problem is
+        in `code`, an extension member, as the RFC allows.
+      type: object
+      required: [title, status, code]
+      properties:
+        title:
+          description: The problem in a few words. Not for showing to the user as it is.
+          type: string
+        status:
+          description: >-
+            The HTTP status of the response. Inside an `error` event, the
+            status the failure would have had.
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          description: More about this one occurrence, when there is more to say.
+          type: string
+        code:
+          $ref: "#/components/schemas/ProblemCode"

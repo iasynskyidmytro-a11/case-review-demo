@@ -7,7 +7,8 @@ a case, goes through the review points the system raised, accepts or rejects
 each suggested next step, and asks questions in a chat beside the list.
 
 The screen itself is not built yet. So far the repository holds the project
-scaffold and the sign-in; see [Current status](#current-status).
+scaffold, the sign-in and the API contract with its generated client; see
+[Current status](#current-status).
 
 ## Purpose
 
@@ -31,6 +32,10 @@ In place today:
   for the accessibility check
 - GitHub Actions for continuous integration
 - Better Auth for sessions in cookies, with no database
+- An OpenAPI 3.1 spec, linted with Redocly CLI, and a typed `fetch` client
+  that Orval generates from it
+- TanStack Query for the answers of the API in the browser; so far only its
+  provider
 
 The exact versions, the licences and the purpose of every dependency are in
 [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md). What is planned on top of this
@@ -167,6 +172,75 @@ change to sign-in and after an update of the sign-in library:
 6. After a sign-out open `/cases/demo`: the sign-in page comes back.
 7. On the case page there is a name, and no email address and no id.
 
+## API contract
+
+The spec is [openapi/case-review.yaml](openapi/case-review.yaml), in OpenAPI
+3.1: eight requests under `/v1`, errors as `application/problem+json`, the
+chat answer as `text/event-stream`. It is the single source for the API. It
+is the contract of this demo and not the API of a real firm.
+
+```bash
+npm run api:lint       # checks the spec
+npm run api:generate   # writes the client from the spec
+npm run api:check      # fails when the committed client is out of date
+```
+
+- `api:lint` runs Redocly CLI with the rules in `redocly.yaml`. A warning
+  fails it.
+- `api:generate` runs Orval by `orval.config.ts`. It writes two files into
+  `lib/api/generated`: the types of the spec, and a function for each
+  request. The files are committed and never edited by hand.
+- `api:check` compares the committed files with what the spec gives. It
+  writes nothing, so a client that is out of date fails the check and is
+  not replaced unseen. CI runs it on every pull request.
+- After a change to the spec: lint it, generate, and commit the spec and
+  the generated files together.
+
+The app reaches the API through one module, `lib/api/client.ts`:
+
+```ts
+const api = createApiClient({ baseUrl: "/v1", transport });
+const result = await api.getCase("demo", { signal });
+if (result.status === 200) result.data.clientName;
+```
+
+- `transport` is a function from `Request` to `Response`. The mock of the
+  demo will be one, a test gives its own, and with none the requests go to
+  the network. The generated code does not know which of them answers.
+- `baseUrl` is an absolute address or a path such as `/v1`. A path works
+  in a browser only.
+- An answer with an error status is not thrown. It is a result with its
+  `status`, and the problem in `data`.
+- The client hands over any status, also one the spec does not name. So
+  the code that calls it takes the success status it expects, 200 or 204,
+  as success, and every other status as a failure.
+- A request that got no answer is thrown: a failed connection as a
+  `TypeError`, a cancelled request as an `AbortError`. An ordinary request
+  also throws a `SyntaxError` when the body of the answer is not valid
+  JSON.
+- These and the other limits of the generated client are listed in
+  [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md#the-api-client-and-its-generator).
+- An id goes into a path escaped, and only letters, digits and hyphens are
+  let through, as the spec says. A request with any other id, such as
+  `..` or `demo/chat/messages`, is not sent: it is thrown as a
+  `RangeError`. So an id cannot turn a request into one for another path.
+- The two chat requests give `result.stream`, read with `for await`. Each
+  item is one event of the spec, told apart by its `type`: `delta`, `done`
+  or `error`. A stream that ends without `done` or `error` has failed. The
+  `AbortSignal` of the request stops it.
+- The stream reader would connect again after a break only when a call
+  passes `reconnect: true`. No call does: that would send the message of
+  the user a second time.
+
+Nothing calls the API yet: the mock and the first requests come with the
+next steps. The Next.js server has no routes for these requests.
+
+The answers of the API will be kept by TanStack Query. Its provider is in
+`app/cases/layout.tsx`, so only the pages behind the sign-in have it. On the
+server every request gets a query client of its own; in the browser one
+client lives as long as the page. Signing out loads a new page, which
+empties it.
+
 ## Available commands
 
 | Command | What it does |
@@ -174,6 +248,9 @@ change to sign-in and after an update of the sign-in library:
 | `npm run dev` | starts the development server |
 | `npm run build` | builds the app for production |
 | `npm run start` | serves the production build; run `npm run build` first |
+| `npm run api:lint` | lints the OpenAPI spec |
+| `npm run api:generate` | writes the API client in `lib/api/generated` from the spec |
+| `npm run api:check` | checks that the generated client is current; writes nothing |
 | `npm run lint` | runs ESLint, then Biome with the format check |
 | `npm run lint:eslint` | runs ESLint alone |
 | `npm run lint:biome` | runs Biome alone |
@@ -184,7 +261,7 @@ change to sign-in and after an update of the sign-in library:
 | `npm run test:coverage` | runs them once and writes a coverage report |
 | `npm run e2e` | builds the app, then runs the end-to-end and accessibility tests in three browsers |
 | `npm run e2e:ui` | opens the same tests in the interactive mode of Playwright |
-| `npm run check` | runs every check: the types, the lint, the unit and component tests, the build, the end-to-end tests |
+| `npm run check` | runs every check: the spec lint, the generated client, the types, the lint, the unit and component tests, the build, the end-to-end tests |
 
 ## Code quality
 
@@ -201,8 +278,8 @@ own. Why there are two tools, and what each of them covers, is explained in
 
 ## Tests
 
-So far the tests cover the settings, sign-in and the pages behind it. The
-tests of each screen come with that screen.
+So far the tests cover the settings, sign-in, the pages behind it and the
+API client. The tests of each screen come with that screen.
 
 ### Unit and component tests
 
@@ -257,6 +334,29 @@ No automated test calls Microsoft. A sign-in with real accounts is checked
 by hand: see
 [Checking the Microsoft sign-in by hand](#checking-the-microsoft-sign-in-by-hand).
 
+The tests of the API client run the generated client through
+`lib/api/client.ts`, with a small transport of their own in place of a
+server:
+
+- `lib/api/client.test.ts` - the transport that is given, and the network
+  when none is; the base address, the method and the path of all eight
+  requests, and the body; an answer with JSON, with no body and with a
+  problem; a failed connection and a cancelled request, told apart; ids
+  that the spec allows, and ids that would change the path, refused before
+  anything is sent; the answer stream: its events in order, the first one
+  given while the stream is still open, an end without `done`, a break, a
+  cancellation while the reader waits, and no request sent twice. Its last
+  test holds calls that
+  the spec does not allow: the type check fails if one of them compiles.
+- `app/cases/query-client.test.ts` and `app/cases/query-provider.test.tsx` -
+  a query client of its own for every call on the server, and one client
+  kept across renders in the browser.
+
+Two checks of the tools were made once by hand and are not repeated by a
+test: `npm run api:lint` fails on a spec with an error in it, and
+`npm run api:check` fails after a change to the spec or to a generated
+file.
+
 ### End-to-end and accessibility tests
 
 Playwright runs them in Chromium, Firefox and WebKit. Install the three
@@ -296,8 +396,9 @@ npm run e2e:ui    # the same tests in the interactive mode of Playwright
 npm run check
 ```
 
-It runs the type check, the lint, the unit and component tests, the build
-and the end-to-end tests, and stops at the first failure. CI runs the same
+It runs the spec lint, the check of the generated client, the type check,
+the lint, the unit and component tests, the build and the end-to-end tests,
+and stops at the first failure. CI runs the same
 commands on every pull request and on every push to `main`, with `npm audit`
 before them.
 
@@ -323,6 +424,9 @@ Done:
   limit on sign-in requests
 - the sign-in page with both entries, the check of the session on the case
   page, the name of the user and the sign-out
+- the API contract: the OpenAPI spec with its lint, the generated client
+  behind `lib/api/client.ts` with the check that it is current, and the
+  TanStack Query provider around the case pages
 - two commands for the AI coding assistant in `.claude/skills/`:
   `/project-verify` runs the checks, `/project-review` reviews a change
   before it is committed
@@ -346,7 +450,7 @@ Not checked yet: sign-in on a deployed app.
 Not built yet, planned in [PLAN.md](PLAN.md):
 
 - the case page with the review points and the chat
-- the typed API client and its mock
+- the mock of the API
 - a deployed version
 
 ## License
