@@ -1,3 +1,4 @@
+import { Brand } from "@/components/ui/brand";
 import { DemoUserEntry } from "@/features/sign-in/demo-user/demo-user-entry";
 import { SignInForm } from "@/features/sign-in/sign-in-form";
 import type { SignInFailure } from "@/lib/auth/failure";
@@ -10,20 +11,24 @@ type SignInScreenProps = {
 export function SignInScreen({ demoUserEnabled, failure }: SignInScreenProps) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-10">
-      <h1 className="text-2xl font-semibold">Case Review Demo</h1>
-      <p className="mt-2 text-slate-700">Sign in to open the demo case.</p>
+      <h1 className="text-xl font-semibold tracking-tight">
+        <Brand />
+      </h1>
 
-      <div className="mt-6">
-        <SignInForm failure={failure}>
-          {demoUserEnabled ? <DemoUserEntry /> : null}
-        </SignInForm>
+      <div className="mt-5 rounded-xl border border-line bg-surface p-6 shadow-xs">
+        <p className="text-ink-secondary">Sign in to open the demo case.</p>
+        <div className="mt-5">
+          <SignInForm failure={failure}>
+            {demoUserEnabled ? <DemoUserEntry /> : null}
+          </SignInForm>
+        </div>
       </div>
 
       <section
         aria-labelledby="what-is-kept"
-        className="mt-8 space-y-2 text-sm text-slate-700"
+        className="mt-6 space-y-2 px-1 text-sm text-ink-secondary"
       >
-        <h2 id="what-is-kept" className="font-semibold text-slate-900">
+        <h2 id="what-is-kept" className="font-semibold text-ink">
           What is kept
         </h2>
         <p>

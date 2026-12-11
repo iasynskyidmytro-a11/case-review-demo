@@ -15,6 +15,7 @@ const env: Env = {
   microsoftClientSecret: "unit-test-client-secret",
   demoUserEnabled: true,
   trustedIpHeader: undefined,
+  apiBaseUrl: undefined,
 };
 
 const AUTHORITY = "https://login.microsoftonline.com";

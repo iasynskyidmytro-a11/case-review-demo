@@ -1,8 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
+import { checkCaseLayout } from "./case-layout";
+import { checkCaseSession } from "./case-session";
 
 // There is no "wcag22a": axe has no level A rule that is new in WCAG 2.2.
 const wcag22aa = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+function demoData(page: Page): Promise<string | null> {
+  return page.evaluate(() => sessionStorage.getItem("case-review-demo"));
+}
 
 async function axeViolations(page: Page, testInfo: TestInfo, name: string) {
   const results = await new AxeBuilder({ page }).withTags(wcag22aa).analyze();
@@ -60,8 +66,14 @@ test("the sign-in page has no accessibility problem that axe can find", async ({
 // that signs in would be refused.
 test("the demo user signs in, sees the case page, signs out and is refused again", async ({
   page,
+  browser,
+  baseURL,
 }, testInfo) => {
+  // One sign-in has to serve every check of the case page.
+  test.setTimeout(120_000);
   const errors = collectErrors(page);
+  const axe = (shown: Page, name: string) =>
+    axeViolations(shown, testInfo, name);
 
   await page.goto("/cases/demo");
   await expect(page).toHaveURL("/sign-in");
@@ -69,11 +81,17 @@ test("the demo user signs in, sees the case page, signs out and is refused again
   await page.getByRole("button", { name: "Continue as demo user" }).click();
   await expect(page).toHaveURL("/cases/demo");
   await expect(
-    page.getByRole("heading", { level: 1, name: "Demo case" }),
+    page.getByRole("heading", { level: 1, name: "Demo Joinery Pty Ltd" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Financial year 2025: 1 July 2024 to 30 June 2025"),
   ).toBeVisible();
   await expect(page.getByText("Signed in as Demo user")).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeEnabled();
-  expect(await axeViolations(page, testInfo, "axe-case")).toEqual([]);
+  expect(await demoData(page)).not.toBeNull();
+  expect(await axe(page, "axe-case")).toEqual([]);
+  await checkCaseLayout(page, axe);
+  await checkCaseSession(page, browser, baseURL, axe);
 
   const unknownCase = await page.request.get("/cases/no-such-case");
   expect(unknownCase.status()).toBe(404);
@@ -83,6 +101,7 @@ test("the demo user signs in, sees the case page, signs out and is refused again
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL("/sign-in");
+  expect(await demoData(page)).toBeNull();
 
   await page.goto("/cases/demo");
   await expect(page).toHaveURL("/sign-in");

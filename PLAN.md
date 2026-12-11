@@ -7,8 +7,9 @@ each suggested next step, and asks questions in a chat beside the list.
 It is a portfolio demo, not a client project. The firm, the clients and the
 figures are invented; the wording of the review points is illustrative, not
 tax advice. It is built with an AI coding assistant: this plan first, then
-small commits. Every task is built in a branch of its own and goes into
-`main` through a pull request that has passed CI.
+small commits. Every stage that has a number, such as 1.7, is built in a
+branch of its own and goes into `main` through one pull request that has
+passed CI.
 
 ## What it shows
 
@@ -157,12 +158,57 @@ Built for a desk, where the app often shares the screen with Excel.
   nothing scrolls sideways.
 - Text zooms to 200% without loss: sizes are in rem, no fixed pixel heights.
 - Height: at 1366 x 768 the list and the chat scroll inside their own panels
-  and the header stays in place.
+  and the header stays in place. This holds from 1024 px. Below that the
+  page scrolls as one, header included: at 400% zoom a header that stays
+  would take most of the screen.
+- The two columns start at 64rem, which is 1024 px at the usual text size
+  of a browser.
 - Controls are at least 24 x 24 CSS px; a state is never shown by colour
-  alone; `prefers-reduced-motion` is respected.
+  alone; `prefers-reduced-motion` is respected. So far nothing moves: the
+  chat panel appears and goes at once.
 - Browsers: current Chrome, Edge and Firefox. Safari is covered through the
   WebKit build of Playwright, which is close to Safari but is not Safari.
 - Widths checked: 1440, 1280, 1024, 960, 768, 390 and 320 px.
+
+## Look
+
+One light theme, "navy bar and soft panels": a strict bar of the product on
+top, and under it a quiet working surface of white panels on light grey.
+
+- A navy bar holds the icon of the app with its name, and at the right the
+  signed-in user with "Sign out".
+- The page is light grey. The client and the financial year stand in a white
+  card under the bar. The chat is a white panel with round corners; the
+  review points lie on the page itself. The parts have space between them.
+- From 1024 px the review points and the chat share the width that is left
+  after that space as 65 to 35.
+- The chat panel of a narrow screen looks like the chat column.
+- The sign-in page and the page that says the demo cannot start have the
+  same look: the icon and the name, and a white card on the grey page.
+
+| Role | Colour |
+|---|---|
+| Brand: the bar, the main action | `#183B56`, on hover `#0F2A3F` |
+| Success, and its surface | `#0B6B52` on `#E2F5ED` |
+| Error, and its surface | `#9F2D2D` on `#FBEAEA` |
+| Page | `#EDF1F5` |
+| Surface, and the quieter one | `#FFFFFF`, `#F6F8FB` |
+| Soft accent | `#E8EEF4` |
+| Line, and the strong one | `#DCE3EA`, `#C3CBD6` |
+| Text: main, secondary, muted | `#14202C`, `#465668`, `#64748B` |
+
+- The colours are named by role in one place, `app/globals.css`. A
+  component uses the name of a role and never a colour value.
+- Navy is for the main action, a neutral look for the others. Green and red
+  are kept for states, and a state is never shown by colour alone.
+- System fonts. A card has corners of 12 px, a button of 8 px. An active
+  button shows the pointer, an inactive one shows that it cannot be pressed.
+- No gradients, no heavy shadows, no animation for decoration.
+- The muted text is for the white surface only: on the grey page its
+  contrast is 4.2 to 1, under the 4.5 that WCAG AA asks for.
+- The strong line is enough around a button that has a label. Around a text
+  field it is not: its contrast with white is 1.6 to 1, and the field of the
+  chat in stage 3 needs a darker line.
 
 ## Keyboard and screen readers
 
@@ -213,6 +259,7 @@ the order and the content of the events.
 | Reload | the finished history is back |
 | Reset | a running answer is cancelled and the history is emptied |
 | Second message while one is answered | not possible: one answer at a time |
+| The chat panel is closed, or the width crosses 1024 px | nothing is lost: the history, the text being typed and an answer that is running stay as they were |
 
 ## Decisions
 
@@ -221,9 +268,12 @@ the order and the content of the events.
 | Next.js 16 (App Router), React 19, TypeScript, Tailwind, Radix primitives | the same stack as my other project; Radix brings tested keyboard and focus behaviour |
 | Orval generates the types and the `fetch` client from the spec. The generated files are committed, never edited by hand, and CI checks that they are current | it is maintained, it accepts the TypeScript of this project, and its client reads the answer stream as well, so no stream parser of our own is needed. The spec stays the single source |
 | The generated client is given its transport once, in `lib/api`: a function from `Request` to `Response` | the mock of the demo, a test and a real server are connected in the same place, and the generated code does not know which one answers |
-| TanStack Query for server state | accept / reject shown at once and rolled back on failure is its standard case |
+| One optional setting of the server, `API_BASE_URL`, chooses who answers the API client of a page: with none, the mock in the browser; with the address of an API, a server at that address, asked with `fetch`. The choice is made in one place, the provider around the case page. The interface has no switch for it, and no real server is connected | the demo needs no server for its data, and connecting one later changes a setting and not a screen. How that server learns who the user is belongs to the day it exists |
+| The chat is shown in one of two places, a column from 1024 px and a panel below that, and is in the page once at a time. The panel is the Dialog of Radix behind our own `SidePanel` | one chat and not two copies of it; keeping the focus in a panel, Escape, the return of the focus and the page that does not scroll behind are the tested behaviour of the library, not code of our own. A closed panel is not in the page, so stage 3 keeps the state of the chat - the history, the draft and the running request - above both places |
+| TanStack Query for server state. A query that failed is not asked again by itself, and a request or a change is sent whatever the browser says about the network | accept / reject shown at once and rolled back on failure is its standard case. A failure is shown at once with a way to try again, and the visitor decides. The mock needs no network, and a request to a server that cannot be sent has to fail: left to its default the library would wait, and the page would show neither a request nor a failure |
 | The mock runs in the browser, as the transport of the typed client: a function from `Request` to `Response` | every visitor has their own data; no demo data is stored on a server; any host will do |
 | The mock applies a change to the newest data in one step, after its delay, and never keeps a copy across a wait. Reset cancels what is still running, and an answer that comes late cannot bring old data back | the demo controls make requests slow on purpose, so two changes at once and a reset in the middle do happen |
+| The mock of a page is started outside the render of React: in an effect, or by the first request when that comes earlier. When the browser refuses the session storage, the page says so and offers "Try again" and "Sign out"; no other storage takes its place. When the demo then starts, the focus goes to the heading of the page and the start is announced. A browser can need the page loaded again after the permission is given back, as Chrome does, and the message says so. The end of the session is watched outside the provider, so it comes on that page too | a render that React repeats or throws away writes nothing and registers nothing; and a demo that cannot keep its data says so instead of failing request by request |
 | Demo data is kept in the session storage of the browser, with a version mark and the mark of the session | a reload keeps the work and a new visit starts clean; data of an older version, of another session, or data that cannot be read, is replaced by the starting set. A page takes the key over only when it opens the storage, and changes the data only while the key holds its own: a page of an old session can neither write over the data of a new one, nor remove it, nor take the key back |
 | The mock logic is plain functions, used by the app and by the tests | the tests and the demo cannot drift apart |
 | The contract test reads the spec itself and checks with Ajv, in strict mode: the real requests and answers of the mock, and the answer stream as it is sent | a second reading of the spec that does not go through the generator; a mock that drifts from the spec fails the test |
@@ -236,7 +286,7 @@ the order and the content of the events.
 | Pinned versions of supported releases that have been out for a while; the lockfile is committed, the Node version is fixed, CI runs `npm audit` | fewer surprises than with the newest ones, and a known state to return to |
 | Nothing host-specific in the code, and a trial deploy in stage 1 | the host can be changed without a rewrite, and a problem with sign-in on the host shows early |
 | A small, real set-up for the AI agent in the repository | it is how the project is built, so it is shown as it is: rules, commands and checks, nothing staged for show |
-| Every task is built in a branch of its own and goes into `main` through a pull request; the merge waits for a green CI run and for the owner | `main` always holds a state that has passed the checks, and a task can be read as one piece |
+| Every numbered stage is built in a branch of its own and goes into `main` through one pull request. A large stage is split into small tasks, done one after another in that branch and committed after the review of the whole stage. The merge waits for a green CI run and for the owner | `main` always holds a state that has passed the checks, and a stage can be read and reviewed as one piece |
 | MIT licence | a demo is meant to be read and reused |
 
 ## Stages
@@ -248,21 +298,33 @@ not the first.
 |---|---|
 | 1. Foundation | the hands-on check of sign-in is done; the rules file and the commands for the agent are in place; the spec is written and linted; the client is generated; the mock answers every request and passes the contract test; both sign-in entries and the protected pages work; the case page skeleton reads real data from the mock; CI is green; a trial deploy runs on the host |
 | 2. Review points | accept, reject, undo, filter, progress, loading / error / retry, the demo controls; component tests; the list works with the keyboard |
-| 3. Chat | history, streamed answer, Stop, Retry, errors, the history kept across a reload; tests; the chat panel on narrow screens |
-| 4. Final pass | both end-to-end flows; the axe check; the screen sizes; README with screenshots and measured load numbers; the final deploy |
+| 3. Chat | history, streamed answer, Stop, Retry, errors, the history kept across a reload; the history, the draft and a running answer kept when the chat panel is closed and when the width crosses 1024 px; tests; the chat panel on narrow screens |
+| 4. Final pass | both end-to-end flows; the axe check; the screen sizes; an error page and a not-found page of our own; README with screenshots and measured load numbers; the final deploy |
 
-Done so far in stage 1: step 1.1, the project scaffold with lint, the type
-check and the build; step 1.2, the hands-on check of sign-in with a personal
-and a work Microsoft account; step 1.3, the engineering tooling: the test
-tools, CI and the commands for the agent; step 1.4, sign-in: both entries,
+Done so far in stage 1: stage 1.1, the project scaffold with lint, the type
+check and the build; stage 1.2, the hands-on check of sign-in with a personal
+and a work Microsoft account; stage 1.3, the engineering tooling: the test
+tools, CI and the commands for the agent; stage 1.4, sign-in: both entries,
 the session check on the case page and sign-out, checked by hand on a local
 run with a personal Microsoft account, a work one and one that has no email
-address; step 1.5, the API contract: the spec with its lint, the generated
+address; stage 1.5, the API contract: the spec with its lint, the generated
 client behind `lib/api` with the check that it is current, and the TanStack
-Query provider around the case pages; step 1.6, the mock of the API: the
+Query provider around the case pages; stage 1.6, the mock of the API: the
 starting set, the demo data in the session storage, all eight requests with
 the answer stream, reset, slow requests and a save that fails, the end of a
-session in the page, and the contract test. No page uses the mock yet.
+session in the page, and the contract test; stage 1.7, the case page
+skeleton, in four tasks: the API client of the page, with the mock behind
+it unless `API_BASE_URL` is set, and the end of a session on every state of
+the page; the header of the case, which asks the API for the client and the
+financial year and has its loading, error and not-found states; the layout,
+two columns from 1024 px and below that one column with the chat as a
+panel, with a placeholder for the review points and for the chat; and the
+tests of all of it in three browsers, with the look described under "Look"
+and a message with "Try again" and "Sign out" for a browser that refuses
+the session storage. The case page was checked by hand in Chrome, by the
+steps in the README, in its present look; the README names what that check
+did not show. The progress count of the header
+comes with the list of review points.
 
 Microsoft sign-in needs an app registration in Microsoft Entra, and it exists.
 The sign-in is checked by hand, by the steps in the README: an automated test

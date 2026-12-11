@@ -9,6 +9,7 @@ const env: Env = {
   microsoftClientSecret: "unit-test-client-secret",
   demoUserEnabled: true,
   trustedIpHeader: undefined,
+  apiBaseUrl: undefined,
 };
 
 const HOUR = 60 * 60 * 1000;
@@ -654,7 +655,7 @@ describe("other ways to sign in", () => {
 });
 
 describe("the instance the app itself uses", () => {
-  // Every setting is given a value, the optional one too, so that nothing
+  // Every setting is given a value, the optional ones too, so that nothing
   // is read from the environment of the computer the tests run on.
   function stubSettings(overrides: Record<string, string> = {}): void {
     const settings = {
@@ -664,6 +665,7 @@ describe("the instance the app itself uses", () => {
       MICROSOFT_CLIENT_SECRET: env.microsoftClientSecret,
       DEMO_USER_ENABLED: "false",
       TRUSTED_IP_HEADER: "",
+      API_BASE_URL: "",
       ...overrides,
     };
     for (const [name, value] of Object.entries(settings)) {
