@@ -29,10 +29,13 @@ From a task to `main`:
 1. The agent builds the task in its branch and runs the checks listed under
    "Done means".
 2. The owner reads the result and can run the two commands described below.
-   What is found is discussed and fixed, and the checks that the fix touches
-   are run again.
+   What is found is discussed and fixed. After a small fix only the checks
+   that the fix touches are run again. A full review again is needed only
+   after a substantial change.
 3. When the owner agrees, the change is committed and pushed, and a pull
-   request into `main` is opened. Its description says what changed, how it
+   request into `main` is opened. Its title has the form
+   `feat: <stage number> <action description>`, for example
+   `feat: 1.6 add the mock API`. Its description says what changed, how it
    was tested and what was not checked. The agent prepares the pull request
    description. The owner opens and merges the pull request through GitHub.
 4. CI runs the checks on the pull request.
@@ -44,7 +47,8 @@ From a task to `main`:
 
 Two commands in `.claude/skills/` help the owner at step 2. Only the owner
 starts them; the agent does not start them by itself. The usual order is
-`/project-verify`, then `/project-review`, and both again after a fix.
+`/project-verify`, then `/project-review`, and both again after a
+substantial change.
 
 - `/project-verify` runs the checks of the project one by one and reports the
   result of each. It changes nothing.
