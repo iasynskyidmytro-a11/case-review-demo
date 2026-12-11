@@ -26,6 +26,7 @@
     "check": "npm run api:lint && npm run api:check && npm run typecheck && npm run lint && npm run test && npm run e2e"
   },
   "dependencies": {
+    "@radix-ui/react-dialog": "1.3.2",
     "@tanstack/react-query": "5.108.4",
     "better-auth": "1.7.30",
     "next": "16.4.6",

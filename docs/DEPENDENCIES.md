@@ -42,6 +42,7 @@ CI, has no such cache.
 | `react` | 19.3.1 | the interface library | MIT | together with `react-dom`, the same version; `next` names the React versions it accepts | nothing without rewriting the screens |
 | `react-dom` | 19.3.1 | renders React on the server and in the browser | MIT | together with `react` | nothing, it belongs to React |
 | `@tanstack/react-query` | 5.108.4 | the cache of API answers in the browser: loading and error states, a change shown at once and rolled back on failure. So far only its provider is in place, around the case pages | MIT | inside the 5 line as usual; it names the React versions it accepts | SWR; state and effects of React by hand |
+| `@radix-ui/react-dialog` | 1.3.2 | the chat panel of a narrow screen: the focus kept inside the panel, Escape, the focus put back on the button that opened it, the rest of the page out of reach and not scrolling. Used only in `components/ui/side-panel.tsx` | MIT | read the release notes of every version in between, then run the tests in `app/cases` and the end-to-end tests; it brings 23 packages of its own, 16 of them from Radix with exact versions | the `dialog` element of the browser; Ariakit; React Aria |
 | `better-auth` | 1.7.30 | sign-in: sessions in signed cookies with no database, the standard sign-in endpoints, the Microsoft sign-in through its built-in provider, the demo session through its `anonymous` plugin, the limit on sign-in requests, the browser client that the buttons call | MIT | this version is the one `PLAN.md` approves; another one is taken only by agreement, and only after the tests in `lib/auth` pass on it. A security fix is still taken at once | Auth.js (`next-auth`); MSAL for Node.js with session code of our own |
 
 ## Used in development only
@@ -165,6 +166,42 @@ pinned to a commit, and a comment beside it names the release.
 - No `server-only` package is installed: a build of Next.js handles that
   marker by itself. The unit tests give the marker an empty module in
   `vitest.setup.ts`.
+
+## The panel over the page
+
+`@radix-ui/react-dialog` is the first Radix primitive of the project. It is
+used through our own component, `components/ui/side-panel.tsx`, and nowhere
+else; a screen does not import it.
+
+- Why a library: keeping the focus inside a panel, Escape, the return of
+  the focus and a page that does not scroll behind are behaviour that is
+  easy to get almost right. None of it is written by hand here.
+- The alternative that was looked at is the `dialog` element of the browser
+  with `showModal()`. It needs no package and does the same in a current
+  browser. It was not taken because jsdom does not have `showModal()`, so
+  the behaviour of the panel could be tested in Playwright only, and
+  because `PLAN.md` names Radix for such parts.
+- Why 1.3.2, of 2026-12-04: in 1.3.1 a tap beside the panel often does not
+  close it on iOS Safari, and 1.3.2 fixes that. It had been out for a week
+  when it was taken, which is less than this project usually waits; it was
+  taken for that fix. 1.3.3 and 1.3.4 are newer still and change
+  dependencies and add source maps only.
+
+Known limits:
+
+- The library puts the focus back only on its own trigger. A panel that is
+  opened by another control leaves the focus on the page lost, so the
+  button of a panel is always `SidePanelTrigger`.
+- A closed panel is not in the page. What is shown in it is made again
+  every time it opens, so a part that must keep its state holds that state
+  outside the panel.
+- The library starts to listen for a press beside the panel one timer after
+  the panel opens. A person cannot be that fast; the end-to-end test waits
+  for that timer.
+- The trigger is not shown from 1024 px. A panel that is open when the
+  screen gets that wide closes, and the focus goes to the page itself, not
+  to a control.
+- The fix for iOS Safari was not checked on a device.
 
 ## The API client and its generator
 
