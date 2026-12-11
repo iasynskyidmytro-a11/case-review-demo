@@ -147,6 +147,21 @@ pinned to a commit, and a comment beside it names the release.
   `onAPIError.errorURL` sends it to `/sign-in` instead, with the reason in
   the `error` parameter. The page shows one of its own messages for it and
   never the parameter itself.
+- The browser client of the library can keep watch on a session by
+  itself: it asks the server for the session again when the window gets
+  the focus, when the browser is online again, when another tab says so,
+  and every so many seconds when `sessionOptions.refetchInterval` is set.
+  It does that for a page that reads the session through the client, which
+  no page here does. The end of a session in the page is not built on it,
+  for three reasons. Every such check is a request to the server, and the
+  one at an interval is polling. A session here lasts a fixed 24 hours and
+  is never made longer, so its end is known when the page is made: the
+  server says once how long is left, and one timer in
+  `lib/auth/session-end.ts` waits for it and sends nothing. And the
+  library would only say that the session is gone: cancelling the requests
+  and removing the demo data and the cached answers stays our own code
+  either way. What the library does and this timer does not: it hears of
+  a sign-out in another tab. `PLAN.md` lists that as an accepted limit.
 - No `server-only` package is installed: a build of Next.js handles that
   marker by itself. The unit tests give the marker an empty module in
   `vitest.setup.ts`.

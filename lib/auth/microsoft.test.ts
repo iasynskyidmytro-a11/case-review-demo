@@ -387,6 +387,20 @@ describe("who the user is", () => {
     );
   });
 
+  it("gives two sessions of one account two different marks", async () => {
+    const auth = createAuth(env);
+    const markOf = async (response: Response) =>
+      (await auth.getSession(new Headers({ cookie: cookiesOf(response) })))
+        ?.mark;
+
+    const first = await markOf(await signIn(auth, idToken()));
+    const second = await markOf(await signIn(auth, idToken()));
+
+    expect(first).toEqual(expect.any(String));
+    expect(second).toEqual(expect.any(String));
+    expect(second).not.toBe(first);
+  });
+
   it("keeps two accounts apart", async () => {
     const auth = createAuth(env);
 

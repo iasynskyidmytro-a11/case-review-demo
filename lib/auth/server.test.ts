@@ -198,8 +198,14 @@ describe("checking a session on the server", () => {
     const { cookie } = await signInAsDemoUser(auth);
 
     expect(await auth.getSession(withCookie(cookie))).toEqual({
-      expiresAt: new Date(start.getTime() + DAY),
+      endsInMs: DAY,
+      mark: expect.any(String) as string,
       user: { name: "Demo user", isDemoUser: true },
+    });
+
+    vi.setSystemTime(start.getTime() + 9 * HOUR);
+    expect(await auth.getSession(withCookie(cookie))).toMatchObject({
+      endsInMs: 15 * HOUR,
     });
   });
 
@@ -279,6 +285,63 @@ describe("checking a session on the server", () => {
     });
 
     expect(await other.getSession(withCookie(cookie))).toBeNull();
+  });
+});
+
+describe("the mark of a session", () => {
+  it("is the same at every check of the session: later, by one cookie, and on another copy of the app", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = Date.UTC(2026, 2, 2, 9);
+    vi.setSystemTime(start);
+    const auth = createAuth(env);
+    const { cookie } = await signInAsDemoUser(auth);
+    const markOf = async (from: Auth, sent: string) =>
+      (await from.getSession(withCookie(sent)))?.mark;
+
+    const mark = await markOf(auth, cookie);
+    vi.setSystemTime(start + 23 * HOUR);
+
+    expect(mark).toMatch(/^[\w-]{43}$/);
+    expect(await markOf(auth, cookie)).toBe(mark);
+    expect(await markOf(auth, only(cookie, SESSION_TOKEN))).toBe(mark);
+    expect(await markOf(createAuth(env), cookie)).toBe(mark);
+  });
+
+  it("is different for every session, also for two that start in the same millisecond", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.UTC(2026, 2, 2, 9));
+    const auth = createAuth(env);
+    const marks = new Set<string | undefined>();
+
+    for (let session = 0; session < 3; session += 1) {
+      const { cookie } = await signInAsDemoUser(auth);
+      marks.add((await auth.getSession(withCookie(cookie)))?.mark);
+    }
+
+    expect(marks.size).toBe(3);
+    expect(marks).not.toContain(undefined);
+  });
+
+  it("is none of the secrets of the session and nothing about the user", async () => {
+    const auth = createAuth(env);
+    const { cookie } = await signInAsDemoUser(auth);
+    const mark = (await auth.getSession(withCookie(cookie)))?.mark ?? "";
+    const response = await getSessionOverHttp(auth, cookie);
+    const known = (await response.json()) as {
+      session: { id: string; token: string; userId: string };
+    };
+
+    expect(mark).not.toBe("");
+    expect(decodeURIComponent(cookie)).not.toContain(mark);
+    expect(JSON.stringify(known)).not.toContain(mark);
+    for (const secret of [
+      known.session.id,
+      known.session.token,
+      known.session.userId,
+    ]) {
+      expect(secret.length).toBeGreaterThan(8);
+      expect(mark).not.toContain(secret);
+    }
   });
 });
 
