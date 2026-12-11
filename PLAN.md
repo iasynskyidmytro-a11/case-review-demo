@@ -49,9 +49,11 @@ small commits. Every task is built in a branch of its own and goes into
 
 ## Screens
 
-1. `/sign-in` - two entries (Microsoft, demo user) and one sentence on what is
-   kept: the name and email in the session cookie and, until the server
-   restarts, in its memory; nothing is stored for good.
+1. `/sign-in` - two entries (Microsoft, demo user) and a short note on what
+   is kept: the name and email, with the network address and the browser of
+   the session, in the session cookie and, until the server restarts, in its
+   memory; the id of the Microsoft account, in that memory; the address and
+   the browser of a demo session as well; nothing is stored for good.
 2. `/cases/[caseId]` - header (client, year, progress), the review points, the
    chat beside them, the demo controls in a menu.
 3. `/` redirects to the demo case. Not-found and error pages.
@@ -120,17 +122,10 @@ Known limits, accepted for a demo:
 - The administrators of another organisation can forbid its people to sign
   in to an app they do not know. The demo-user entry is their way in.
 
-Still to check:
-
-- when sign-in is built, in stage 1: automated tests that broken ID tokens
-  are refused, for the signature and for each required claim; tests of every
-  sign-in path; the line for Better Auth in `docs/DEPENDENCIES.md`, with the
-  undocumented function named; a sign-in by hand with real Microsoft
-  accounts, a personal one and a work one;
-- on the trial deploy, in stage 1: the header in which the host gives the
-  address of the visitor, set as the only one the rate limit trusts; HTTPS
-  and the cookie attributes in production; a real Microsoft sign-in on the
-  deployed app.
+Still to check, on the trial deploy in stage 1: the header in which the host
+gives the address of the visitor, set as the only one the rate limit trusts;
+HTTPS and the cookie attributes in production; a real Microsoft sign-in on
+the deployed app.
 
 ## Screen sizes
 
@@ -234,10 +229,13 @@ not the first.
 Done so far in stage 1: step 1.1, the project scaffold with lint, the type
 check and the build; step 1.2, the hands-on check of sign-in with a personal
 and a work Microsoft account; step 1.3, the engineering tooling: the test
-tools, CI and the commands for the agent.
+tools, CI and the commands for the agent; step 1.4, sign-in: both entries,
+the session check on the case page and sign-out, checked by hand on a local
+run with a personal Microsoft account, a work one and one that has no email
+address.
 
 Microsoft sign-in needs an app registration in Microsoft Entra, and it exists.
-The sign-in is wired in stage 1 and is checked by hand: an automated test
+The sign-in is checked by hand, by the steps in the README: an automated test
 cannot sign in to a real Microsoft account.
 
 The two end-to-end flows, each with the axe check on its page:
