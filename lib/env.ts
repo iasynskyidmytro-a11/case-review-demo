@@ -7,6 +7,8 @@ export type Env = {
   microsoftClientSecret: string;
   demoUserEnabled: boolean;
   trustedIpHeader: string | undefined;
+  // Not a secret: the page is given it. With none the mock answers.
+  apiBaseUrl: string | undefined;
 };
 
 type Source = Readonly<Record<string, string | undefined>>;
@@ -66,6 +68,28 @@ function checkAuthUrl(value: string): { origin: string } | { problem: string } {
   return { origin: url.origin };
 }
 
+// The client puts the path of a request straight after this address, and
+// the browser sees all of it.
+function checkApiBaseUrl(
+  value: string,
+): { base: string } | { problem: string } {
+  const url = URL.canParse(value) ? new URL(value) : undefined;
+  const isPlain =
+    url !== undefined &&
+    (url.protocol === "https:" || url.protocol === "http:") &&
+    url.username === "" &&
+    url.password === "" &&
+    url.search === "" &&
+    url.hash === "";
+  if (!isPlain) {
+    return {
+      problem:
+        "API_BASE_URL must be an address that starts with https:// or http:// and has no user name, password, query or fragment, like https://api.example/v1.",
+    };
+  }
+  return { base: `${url.origin}${url.pathname.replace(/\/+$/, "")}` };
+}
+
 export function parseEnv(source: Source): Env {
   const problems: string[] = [];
   const required = (name: string): string => {
@@ -101,6 +125,13 @@ export function parseEnv(source: Source): Env {
     problems.push("TRUSTED_IP_HEADER is not a valid header name.");
   }
 
+  let apiBaseUrl = read(source, "API_BASE_URL");
+  if (apiBaseUrl !== undefined) {
+    const checked = checkApiBaseUrl(apiBaseUrl);
+    if ("problem" in checked) problems.push(checked.problem);
+    else apiBaseUrl = checked.base;
+  }
+
   if (problems.length > 0) throw new ConfigurationError(problems);
 
   return {
@@ -110,6 +141,7 @@ export function parseEnv(source: Source): Env {
     microsoftClientSecret,
     demoUserEnabled: demoUser === "true",
     trustedIpHeader,
+    apiBaseUrl,
   };
 }
 

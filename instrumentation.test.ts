@@ -10,6 +10,7 @@ function stubSettings(overrides: Record<string, string> = {}): void {
     MICROSOFT_CLIENT_SECRET: "unit-test-client-secret",
     DEMO_USER_ENABLED: "true",
     TRUSTED_IP_HEADER: "",
+    API_BASE_URL: "",
     ...overrides,
   };
   for (const [name, value] of Object.entries(settings)) {

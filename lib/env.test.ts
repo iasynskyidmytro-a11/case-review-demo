@@ -31,6 +31,7 @@ describe("a valid configuration", () => {
       microsoftClientSecret: clientSecret,
       demoUserEnabled: true,
       trustedIpHeader: undefined,
+      apiBaseUrl: undefined,
     });
   });
 
@@ -61,6 +62,21 @@ describe("a valid configuration", () => {
   it("treats an empty address header as not set", () => {
     expect(
       parseEnv({ ...valid, TRUSTED_IP_HEADER: "  " }).trustedIpHeader,
+    ).toBeUndefined();
+  });
+
+  it.each([
+    ["https://api.example/v1", "https://api.example/v1"],
+    ["https://api.example/v1/", "https://api.example/v1"],
+    ["https://api.example", "https://api.example"],
+    ["http://localhost:4010/v1", "http://localhost:4010/v1"],
+  ])("takes the address of an API %s as %s", (value, base) => {
+    expect(parseEnv({ ...valid, API_BASE_URL: value }).apiBaseUrl).toBe(base);
+  });
+
+  it("treats an empty address of an API as not set", () => {
+    expect(
+      parseEnv({ ...valid, API_BASE_URL: "  " }).apiBaseUrl,
     ).toBeUndefined();
   });
 });
@@ -155,6 +171,22 @@ describe("the name of the address header", () => {
   );
 });
 
+describe("the address of an API", () => {
+  it.each([
+    ["not a URL", "api.example/v1"],
+    ["a path alone", "/v1"],
+    ["another protocol", "ftp://api.example/v1"],
+    ["a query", "https://api.example/v1?key=1"],
+    ["a fragment", "https://api.example/v1#top"],
+    ["a user name and a password", "https://user:pass@api.example/v1"],
+  ])("is refused with %s", (_case, value) => {
+    const problems = problemsOf({ ...valid, API_BASE_URL: value });
+
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/^API_BASE_URL /);
+  });
+});
+
 describe("the error message", () => {
   it("names the settings and never repeats a value", () => {
     const shortSecret = "short-but-secret-value";
@@ -165,6 +197,7 @@ describe("the error message", () => {
       MICROSOFT_CLIENT_SECRET: clientSecret,
       DEMO_USER_ENABLED: "maybe-secret",
       TRUSTED_IP_HEADER: "bad header value",
+      API_BASE_URL: "https://user:api-password@api.internal/v1?key=api-key",
     };
 
     let message = "";
@@ -183,6 +216,9 @@ describe("the error message", () => {
       "maybe-secret",
       "bad header value",
       "demo.example/path",
+      "api-password",
+      "api-key",
+      "api.internal",
     ]) {
       expect(message).not.toContain(value);
     }

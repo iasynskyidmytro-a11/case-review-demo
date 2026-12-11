@@ -30,8 +30,8 @@ export default defineConfig({
   webServer: {
     // Built first, every time, so the tests never see an old build.
     command: "npm run build && npm run start",
-    // Made-up values for this test server only. All six settings are named,
-    // the empty one too: Next.js does not take a setting that is already in
+    // Made-up values for this test server only. All seven settings are named,
+    // the empty ones too: Next.js does not take a setting that is already in
     // the environment from a local .env file.
     env: {
       PORT: port,
@@ -41,6 +41,7 @@ export default defineConfig({
       MICROSOFT_CLIENT_SECRET: "e2e-test-only-client-secret",
       DEMO_USER_ENABLED: "true",
       TRUSTED_IP_HEADER: "",
+      API_BASE_URL: "",
     },
     url: baseURL,
     // A server that is already running could hold an old build.
