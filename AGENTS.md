@@ -13,25 +13,33 @@ not need.
    before it is written, and the plan is updated with it.
 2. The agent says what it doubts, or would do differently, before it starts
    and not after.
-3. One finished task is one branch and one pull request. The branch is made
-   from the current `main` and named after the task, for example
-   `feature/authentication` or `feature/mock-api`. A small correction to the
-   task goes into the same branch, not into a pull request of its own.
-4. A branch can hold several commits. Each commit is one small change with a
+3. One stage is one branch and one pull request. A stage is a part of the
+   plan that has a number, such as 1.7. The branch is made from the current
+   `main` and named after the stage, for example
+   `feature/1.7-case-page-skeleton`. A small correction to the stage goes
+   into the same branch, not into a pull request of its own.
+4. A large stage is split into small tasks, such as 1.7.1 and 1.7.2, which
+   are done one after another. `PLAN.md` lists the tasks of the stage that
+   is in work. A task is marked there as done when the checks it touches
+   have passed.
+5. A branch can hold several commits. Each commit is one small change with a
    meaning of its own, which can be reviewed in a few minutes.
-5. The agent never commits, pushes or merges on its own. The owner reads the
+6. The agent never commits, pushes or merges on its own. The owner reads the
    change and asks for each of these.
-6. What was not checked is said plainly. "Done" means the checks below
+7. What was not checked is said plainly. "Done" means the checks below
    passed, not that the code was written.
 
-From a task to `main`:
+From a stage to `main`:
 
-1. The agent builds the task in its branch and runs the checks listed under
-   "Done means".
-2. The owner reads the result and can run the two commands described below.
-   What is found is discussed and fixed. After a small fix only the checks
-   that the fix touches are run again. A full review again is needed only
-   after a substantial change.
+1. The agent builds the stage in its branch, task by task. After each task
+   it runs the checks that the task touches. Nothing is committed between
+   the tasks, so the whole change of the stage is there for the review at
+   its end.
+2. When the last task is done, the agent runs the checks listed under
+   "Done means". The owner reads the result and can run the two commands
+   described below. What is found is discussed and fixed. After a small fix
+   only the checks that the fix touches are run again. A full review again
+   is needed only after a substantial change.
 3. When the owner agrees, the change is committed and pushed, and a pull
    request into `main` is opened. Its title has the form
    `feat: <stage number> <action description>`, for example
@@ -46,7 +54,8 @@ From a task to `main`:
    to date.
 
 Two commands in `.claude/skills/` help the owner at step 2. Only the owner
-starts them; the agent does not start them by itself. The usual order is
+starts them; the agent does not start them by itself. They are run when the
+whole stage is finished, not after each task. The usual order is
 `/project-verify`, then `/project-review`, and both again after a
 substantial change.
 

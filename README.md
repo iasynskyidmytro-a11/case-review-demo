@@ -560,8 +560,12 @@ before them.
 
 ## Development process
 
-A task is built in a branch of its own and goes into `main` through a pull
-request. The merge waits for a green CI run and for the owner of the project.
+A stage of the plan that has a number, such as 1.7, is built in a branch of
+its own and goes into `main` through one pull request. A large stage is
+split into small tasks, done one after another in that branch; the checks a
+task touches run after it, and the full run and the review come when the
+whole stage is finished. The merge waits for a green CI run and for the
+owner of the project.
 The AI coding assistant does not commit, push or merge on its own. The rules
 are in [AGENTS.md](AGENTS.md), under "How the work goes".
 

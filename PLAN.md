@@ -7,8 +7,9 @@ each suggested next step, and asks questions in a chat beside the list.
 It is a portfolio demo, not a client project. The firm, the clients and the
 figures are invented; the wording of the review points is illustrative, not
 tax advice. It is built with an AI coding assistant: this plan first, then
-small commits. Every task is built in a branch of its own and goes into
-`main` through a pull request that has passed CI.
+small commits. Every stage that has a number, such as 1.7, is built in a
+branch of its own and goes into `main` through one pull request that has
+passed CI.
 
 ## What it shows
 
@@ -236,7 +237,7 @@ the order and the content of the events.
 | Pinned versions of supported releases that have been out for a while; the lockfile is committed, the Node version is fixed, CI runs `npm audit` | fewer surprises than with the newest ones, and a known state to return to |
 | Nothing host-specific in the code, and a trial deploy in stage 1 | the host can be changed without a rewrite, and a problem with sign-in on the host shows early |
 | A small, real set-up for the AI agent in the repository | it is how the project is built, so it is shown as it is: rules, commands and checks, nothing staged for show |
-| Every task is built in a branch of its own and goes into `main` through a pull request; the merge waits for a green CI run and for the owner | `main` always holds a state that has passed the checks, and a task can be read as one piece |
+| Every numbered stage is built in a branch of its own and goes into `main` through one pull request. A large stage is split into small tasks, done one after another in that branch and committed after the review of the whole stage. The merge waits for a green CI run and for the owner | `main` always holds a state that has passed the checks, and a stage can be read and reviewed as one piece |
 | MIT licence | a demo is meant to be read and reused |
 
 ## Stages
