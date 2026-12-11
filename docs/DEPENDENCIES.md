@@ -223,6 +223,34 @@ More about the tools:
   place where a rule is passed over, with the reason. The tool reports its
   use to its maker by default; `redocly.yaml` switches that off.
 
+## The contract test of the mock
+
+- The test reads the spec file itself, not the generated client, so it is a
+  second reading of the spec that does not go through Orval.
+- Ajv, `ajv-formats` and `yaml` were in the dependency tree before, brought
+  by Orval and Vite. As direct dependencies they add no package: Ajv 8
+  moves to the top of `node_modules`, and the Ajv 6 that ESLint asks for
+  moves under `eslint`.
+- Ajv runs in strict mode: a keyword it does not know, in a schema of the
+  spec, stops the test. To follow a `$ref` Ajv compiles the root of the
+  document too, so `lib/mock-api/spec-contract.ts` names the seven members
+  of this document and `discriminator` as known words that check nothing.
+  A new member at the root of the spec has to be added there.
+- `discriminator` adds nothing to the check: `oneOf` with a `const` in each
+  branch already accepts exactly one kind of event. With the option of Ajv
+  for that keyword, strict mode refuses the schema of the stream event,
+  which has no `type` of its own.
+- Ajv checks data against a schema. That an operation has a status at all,
+  and its content type, is looked up in the spec by the helper. The media
+  type is read by `MIMEType` of Node.js: the type must be the one of the
+  spec, and of the parameters only `charset=utf-8` is let through.
+- The spec forbids no extra field, so neither does the test: an answer with
+  a field the spec does not name passes.
+- The `uuid` format of `ajv-formats` also accepts the form
+  `urn:uuid:...`. The mock does not: it takes the 36 characters only.
+- A path that the test reads starts at the root of the project, so the
+  tests are started from there, as every command of the project is.
+
 ## Lint and format: two tools, one job each
 
 | Tool | What it checks |
