@@ -229,6 +229,25 @@ describe("Microsoft sign-in", () => {
     },
   );
 
+  it("sends a visitor who cancelled at Microsoft back to the sign-in page", async () => {
+    const auth = createAuth(env);
+    const { url, cookie } = await start(auth);
+    const state = url.searchParams.get("state") ?? "";
+
+    const response = await auth.handler(
+      new Request(
+        `${env.authUrl}/api/auth/callback/microsoft?error=access_denied&state=${encodeURIComponent(state)}`,
+        { headers: { cookie, "x-forwarded-for": address } },
+      ),
+    );
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(
+      `${env.authUrl}/sign-in?error=access_denied`,
+    );
+    expectNoSession(response);
+  });
+
   it("makes no session when the keys of Microsoft cannot be fetched", async () => {
     const auth = createAuth(env);
     keysCanBeFetched = false;

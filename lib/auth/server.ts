@@ -3,6 +3,7 @@ import { betterAuth } from "better-auth";
 import { anonymous } from "better-auth/plugins/anonymous";
 import { microsoftProvider } from "@/lib/auth/microsoft";
 import { type Env, getEnv } from "@/lib/env";
+import { SIGN_IN_PATH } from "@/lib/routes";
 
 const SESSION_SECONDS = 60 * 60 * 24;
 
@@ -29,6 +30,8 @@ export function createAuth(env: Env): Auth {
     secret: env.authSecret,
     baseURL: env.authUrl,
     telemetry: { enabled: false },
+    // Otherwise a sign-in that did not work ends on a page of the library.
+    onAPIError: { errorURL: `${env.authUrl}${SIGN_IN_PATH}` },
     socialProviders: { microsoft: microsoftProvider(env) },
     account: {
       // Without a database the library would keep the tokens of Microsoft

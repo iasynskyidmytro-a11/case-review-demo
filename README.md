@@ -6,8 +6,8 @@ A small demo of one screen from an accounting workflow: an accountant opens
 a case, goes through the review points the system raised, accepts or rejects
 each suggested next step, and asks questions in a chat beside the list.
 
-The screen itself is not built yet. The repository holds the project
-scaffold; see [Current status](#current-status).
+The screen itself is not built yet. So far the repository holds the project
+scaffold and the sign-in; see [Current status](#current-status).
 
 ## Purpose
 
@@ -58,7 +58,8 @@ Fill in `.env.local` as [Configuration](#configuration) describes, then:
 npm run dev
 ```
 
-Open <http://localhost:3000>. The page shows the project name.
+Open <http://localhost:3000>. It leads to the sign-in page, where "Continue
+as demo user" needs no account.
 
 ## Configuration
 
@@ -94,12 +95,24 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 
 ## Sign-in
 
-Built so far is the server side, with no page:
-
-- Microsoft: `POST /api/auth/sign-in/social` gives the address at Microsoft
-  where a work, school or personal account signs in, and Microsoft sends the
-  visitor back to `/api/auth/callback/microsoft`. Only the name and the
-  email are asked for.
+- `/sign-in` has two entries: "Sign in with Microsoft" and, when
+  `DEMO_USER_ENABLED` is `true`, "Continue as demo user". A sign-in that is
+  running is shown, and another press does nothing until it has ended.
+- A sign-in that did not work leads back to `/sign-in` with a plain
+  message: cancelled at Microsoft, too many attempts, or a failure. The
+  visitor can try again at once.
+- `/` leads to the demo case, `/cases/demo`. A case page needs a session:
+  the server checks it on every request and sends a visitor without one to
+  `/sign-in`. Another case id answers 404.
+- The case page shows the name of the user and "Sign out". An account with
+  no name is shown as "Signed-in user". No email address and no id is
+  shown.
+- The buttons call the sign-in endpoints of the library, under `/api/auth`,
+  through its browser client, so the limit on requests counts them: three
+  sign-in requests from one address in ten seconds.
+- Microsoft: a work, school or personal account signs in at Microsoft,
+  which sends the visitor back to `/api/auth/callback/microsoft`. Only the
+  name and the email are asked for.
 - The ID token of Microsoft is checked before a session is made: signature,
   issuer, audience and time. A token that fails the check makes no session,
   and a client cannot hand in a token of its own.
@@ -110,13 +123,13 @@ Built so far is the server side, with no page:
   in them is encrypted. A session ends 24 hours after the sign-in, and
   using it does not make it longer. No database holds it: every copy of the
   app that has the same secret accepts the session.
-- The sign-in endpoints of the library answer under `/api/auth`.
 - When `DEMO_USER_ENABLED` is `true`, `POST /api/auth/sign-in/anonymous`
   makes a session for a demo user, with no name and no password. When it
-  is `false`, that address does not exist.
-- Sign-in requests are limited: three from one address in ten seconds.
+  is `false`, that address does not exist and the sign-in page has no demo
+  entry.
 
-Not built yet: the sign-in page and the pages that need a session.
+Not built yet: the case page itself. For now it shows only that the visitor
+is signed in.
 
 Known limits, accepted for a demo:
 
@@ -133,6 +146,26 @@ Known limits, accepted for a demo:
   share one counter.
 - The counters live in the memory of one server process. Two processes
   count apart.
+
+### Checking the Microsoft sign-in by hand
+
+No automated test signs in at Microsoft. It is checked by hand after a
+change to sign-in and after an update of the sign-in library:
+
+1. The app registration in Microsoft Entra has the redirect address
+   `http://localhost:3000/api/auth/callback/microsoft`. Its client id and a
+   client secret are in `.env.local`, and `BETTER_AUTH_URL` there is
+   `http://localhost:3000`.
+2. Run `npm run dev` and open <http://localhost:3000>.
+3. Sign in with a personal Microsoft account: the case page shows the name.
+   Sign out.
+4. Sign in with a work or school account, if possible one that has no
+   email address. Sign out.
+5. Start a sign-in and refuse it at Microsoft: the sign-in page says that
+   the sign-in was cancelled, and the next attempt works. Start one more
+   and go back in the browser: the buttons can be used again.
+6. After a sign-out open `/cases/demo`: the sign-in page comes back.
+7. On the case page there is a name, and no email address and no id.
 
 ## Available commands
 
@@ -168,8 +201,8 @@ own. Why there are two tools, and what each of them covers, is explained in
 
 ## Tests
 
-So far the tests cover the start page, the settings and the server side of
-sign-in. The tests of each screen come with that screen.
+So far the tests cover the settings, sign-in and the pages behind it. The
+tests of each screen come with that screen.
 
 ### Unit and component tests
 
@@ -203,12 +236,26 @@ of it is replaced by a stub:
   for Microsoft that signs ID tokens with a test key: a valid token; an
   account with no email; a token with a wrong signature, algorithm,
   audience, issuer or time, or with a required claim missing; an ID token
-  handed in by a client; the tokens of Microsoft not kept; two accounts
+  handed in by a client; the keys of Microsoft out of reach; a sign-in
+  cancelled at Microsoft; the tokens of Microsoft not kept; two accounts
   that share an email.
+- `lib/auth/failure.test.ts` - the reason a sign-in came back with.
 - `instrumentation.test.ts` - a server that stops when a setting is wrong.
 
-No automated test calls Microsoft. A sign-in with real accounts, a personal
-one and a work one, is checked by hand when the sign-in page is built.
+The component tests of the pages run the real browser client of the
+library; only `fetch` is replaced:
+
+- `app/sign-in/sign-in-screen.test.tsx` - the sign-in page: both entries;
+  no demo entry when the demo user is switched off; a sign-in that is
+  running; the messages after too many attempts, after a failure and after
+  a sign-in cancelled at Microsoft; a page that the browser brings back
+  from its cache.
+- `features/sign-in/signed-in-user.test.tsx` - the name of the user, the
+  label for an account with no name, a sign-out that did not work.
+
+No automated test calls Microsoft. A sign-in with real accounts is checked
+by hand: see
+[Checking the Microsoft sign-in by hand](#checking-the-microsoft-sign-in-by-hand).
 
 ### End-to-end and accessibility tests
 
@@ -228,6 +275,11 @@ npm run e2e:ui    # the same tests in the interactive mode of Playwright
 ```
 
 - The tests are in `e2e/` and end in `.spec.ts`.
+- One test signs in, as the demo user: a case page asked for with no
+  session, the sign-in, the case page with its accessibility check, a case
+  id that does not exist answered with 404, the sign-out, and the case page
+  refused again. It is the only one: the server lets three sign-ins through
+  from one address in ten seconds, and three browsers run.
 - They test the production build. Playwright starts the server and stops
   it. Port 3100 must be free; a development server on port 3000 can keep
   running.
@@ -260,22 +312,39 @@ are in [AGENTS.md](AGENTS.md), under "How the work goes".
 
 Done:
 
-- the project scaffold with one start page
+- the project scaffold
 - strict TypeScript, Tailwind CSS, linting and formatting
 - pinned dependencies with a committed lockfile
-- the test tools, with smoke tests of the start page
+- the test tools
 - the CI workflow for GitHub Actions: it runs on every pull request and on
   every push to `main`
 - the server side of sign-in: checked settings, sessions in cookies, the
   demo session, the Microsoft sign-in with the check of its ID token, the
   limit on sign-in requests
+- the sign-in page with both entries, the check of the session on the case
+  page, the name of the user and the sign-out
 - two commands for the AI coding assistant in `.claude/skills/`:
   `/project-verify` runs the checks, `/project-review` reviews a change
   before it is committed
 
+Checked by hand on a local run:
+
+- a sign-in with a personal Microsoft account, with a work account and with
+  an account that has no email address
+- the demo user, switched on and switched off
+- sign-out, and the case page refused with no session
+- a sign-in cancelled at Microsoft, and a return with the Back button of
+  the browser
+- both pages at a width of 320 px and with the keyboard alone
+- no email address and no id on the case page
+
+The steps for Microsoft are under
+[Checking the Microsoft sign-in by hand](#checking-the-microsoft-sign-in-by-hand).
+
+Not checked yet: sign-in on a deployed app.
+
 Not built yet, planned in [PLAN.md](PLAN.md):
 
-- the sign-in page
 - the case page with the review points and the chat
 - the typed API client and its mock
 - a deployed version

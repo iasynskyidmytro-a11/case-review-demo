@@ -36,7 +36,7 @@ CI, has no such cache.
 | `next` | 16.4.6 | the framework: routing, rendering on the server, the build | MIT | together with `@next/eslint-plugin-next`, the same version | React Router in framework mode; Vite if no server is needed |
 | `react` | 19.3.1 | the interface library | MIT | together with `react-dom`, the same version; `next` names the React versions it accepts | nothing without rewriting the screens |
 | `react-dom` | 19.3.1 | renders React on the server and in the browser | MIT | together with `react` | nothing, it belongs to React |
-| `better-auth` | 1.7.30 | sign-in: sessions in signed cookies with no database, the standard sign-in endpoints, the Microsoft sign-in through its built-in provider, the demo session through its `anonymous` plugin, the limit on sign-in requests | MIT | this version is the one `PLAN.md` approves; another one is taken only by agreement, and only after the tests in `lib/auth` pass on it. A security fix is still taken at once | Auth.js (`next-auth`); MSAL for Node.js with session code of our own |
+| `better-auth` | 1.7.30 | sign-in: sessions in signed cookies with no database, the standard sign-in endpoints, the Microsoft sign-in through its built-in provider, the demo session through its `anonymous` plugin, the limit on sign-in requests, the browser client that the buttons call | MIT | this version is the one `PLAN.md` approves; another one is taken only by agreement, and only after the tests in `lib/auth` pass on it. A security fix is still taken at once | Auth.js (`next-auth`); MSAL for Node.js with session code of our own |
 
 ## Used in development only
 
@@ -127,6 +127,15 @@ pinned to a commit, and a comment beside it names the release.
 - The library joins a new account to a user who has the same confirmed
   email. That is off: an email is never marked as confirmed, and linking is
   switched off as well.
+- The buttons call the library through its browser client, in
+  `lib/auth/client.ts`, and not through server actions: the limit on
+  requests counts only requests that reach the endpoints of the library.
+- That client keeps the `fetch` it finds when it is made. It is made on the
+  first call, so a component test can put its own `fetch` in place before.
+- A sign-in that did not work would end on an error page of the library.
+  `onAPIError.errorURL` sends it to `/sign-in` instead, with the reason in
+  the `error` parameter. The page shows one of its own messages for it and
+  never the parameter itself.
 - No `server-only` package is installed: a build of Next.js handles that
   marker by itself. The unit tests give the marker an empty module in
   `vitest.setup.ts`.
