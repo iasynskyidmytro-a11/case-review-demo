@@ -6,7 +6,9 @@ A small demo of one screen from an accounting workflow: an accountant opens
 a case, goes through the review points the system raised, accepts or rejects
 each suggested next step, and asks questions in a chat beside the list.
 
-The screen itself is not built yet. So far the repository holds the project
+The screen itself is not built yet. The case page has the bar of the app,
+the header of the case and its layout, with a placeholder where the review
+points and the chat will be. Under them the repository holds the project
 scaffold, the sign-in, the API contract with its generated client and the
 mock of the API; see [Current status](#current-status).
 
@@ -34,8 +36,10 @@ In place today:
 - Better Auth for sessions in cookies, with no database
 - An OpenAPI 3.1 spec, linted with Redocly CLI, and a typed `fetch` client
   that Orval generates from it
-- TanStack Query for the answers of the API in the browser; so far only its
-  provider
+- TanStack Query for the answers of the API in the browser; so far the
+  header of the case uses it
+- Radix Dialog for the chat panel of a narrow screen, behind a component
+  of our own
 - A mock of the API that runs in the browser, and a contract test that
   checks it against the spec with Ajv
 
@@ -82,6 +86,7 @@ comments and holds no real value.
 | `MICROSOFT_CLIENT_SECRET` | yes | the value of a client secret of that registration |
 | `DEMO_USER_ENABLED` | yes | `true` or `false`; there is no default |
 | `TRUSTED_IP_HEADER` | no | the header in which the host gives the address of the visitor |
+| `API_BASE_URL` | no | the address of a real API, such as `https://api.example/v1`; with none the mock in the browser answers |
 
 To make a secret:
 
@@ -93,6 +98,9 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
   `npm run start` stop at once and list every setting that is missing or
   not valid. The list names the settings and never shows a value.
 - `npm run build` needs no setting.
+- `API_BASE_URL` is not a secret: the server gives it to the page. It
+  starts with `https://` or `http://` and has no user name, password,
+  query or fragment. See [Who answers](#who-answers).
 - The tests need no `.env.local` either. They bring made-up values of
   their own, and no value from a local file reaches them.
 - The app registration in Microsoft Entra accepts accounts of any
@@ -152,8 +160,9 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 - A page that the browser brings back from its cache is loaded again, so
   the server checks its session.
 
-Not built yet: the case page itself. For now it shows only that the visitor
-is signed in.
+Not built yet: the review points and the chat of the case page. For now the
+page has the bar with the name of the user and "Sign out", the header of
+the case, and a placeholder in each of its two parts.
 
 Known limits, accepted for a demo:
 
@@ -254,31 +263,90 @@ if (result.status === 200) result.data.clientName;
   passes `reconnect: true`. No call does: that would send the message of
   the user a second time.
 
-No page calls the API yet: the first requests come with the next step. The
-Next.js server has no routes for these requests.
+A part of a page takes its client from `useApiClient()` in
+`lib/api/provider.tsx`, and never makes one. The header of the case page
+sends the first request, `GET /cases/{caseId}`; see [Case page](#case-page).
+The Next.js server has no routes for these requests.
 
-The answers of the API will be kept by TanStack Query. Its provider is in
+### Who answers
+
+`ApiProvider` in `app/cases/api-provider.tsx` is around the case page and is
+the one place that chooses who answers its client:
+
+- With no `API_BASE_URL` the mock in the browser answers. This is the
+  demo, and the default.
+- With `API_BASE_URL` the client is made with that address and no
+  transport of its own, so its requests go there with `fetch`. The mock is
+  not opened and nothing is put into the session storage.
+
+The interface has no switch for this. No real server is connected, and the
+second way was never run against one: a test checks it with `fetch`
+replaced. Nothing of the session is sent to such a server, so how it would
+know the user is not built, and it has to allow requests from the address
+of the app itself.
+
+The answers of the API are kept by TanStack Query. Its provider is in
 `app/cases/layout.tsx`, so only the pages behind the sign-in have it. On the
 server every request gets a query client of its own; in the browser one
 client lives as long as the page. When the session ends the client is
-emptied, and what it was fetching is cancelled.
+emptied, and what it was fetching is cancelled. A query that failed is not
+asked again by itself: the failure is shown at once, with a button to try
+again. A request and a change are sent whatever the browser says about the
+network. The mock needs none, and a request to a server that cannot be sent
+fails and is shown as a failure. Left to its default the library would
+wait for the network, and the page would show neither a request nor a
+failure.
 
 ## Mock API
 
 In the demo no server answers the requests of the API: a mock in the browser
 does. It is written from the spec and lives in `lib/mock-api`; its data
-lives in `lib/demo-data`. No page uses the mock yet, so today only the
-tests run it.
+lives in `lib/demo-data`. The case page opens it through `MockApiProvider`
+in `lib/mock-api/provider.tsx`:
 
 ```ts
 const storage = openDemoStorage(window.sessionStorage, session.mark);
 const mock = createMockApi({ storage, sessionHasEnded });
 const api = createApiClient({
-  baseUrl: MOCK_BASE_PATH,
+  baseUrl: `${window.location.origin}${MOCK_BASE_PATH}`,
   transport: mock.transport,
 });
 ```
 
+- The provider does this once for a page, in the browser, with the mark
+  the server gave for the session. The client and the mock are kept outside
+  React, so a render that is run again, a part of the page that is taken
+  away and put back, and the double run of Strict Mode in development all
+  get the same ones.
+- The mock is not started while React renders. An effect of the provider
+  starts it, or the first request when that comes earlier: the effects of
+  the page run before the effect of the provider around it. So a render
+  that React repeats or throws away writes nothing and registers nothing,
+  and no request reaches a mock that has not started.
+- When the browser refuses the session storage - it throws when the page
+  asks for it, it gives none, or it refuses the first write - the demo does
+  not start. In place of the page the visitor reads "The demo cannot
+  start", with "Try again" and with the name of the user and "Sign out".
+  "Try again" starts the demo once the browser allows the storage. No
+  other storage takes its place.
+- When the demo starts that way, the focus goes to the main heading of the
+  page, and "The demo has started." is said to assistive technology.
+- A browser can go on refusing a page that is already open after the
+  permission was given back. In Chrome, in the check by hand, the page had
+  to be loaded again after the site data was allowed. The message on the
+  page tells the visitor to reload.
+- The end of the session is watched beside the provider, not inside it. So
+  the session also ends on a page that cannot start the demo, and a demo
+  that starts late, after "Try again", gets no more time for its session.
+- On the server nothing is opened: the session storage is a thing of the
+  browser. The client the provider gives there sends no request.
+- The provider hands `mock.close` to the end of the session, and the mock
+  asks `sessionHasEnded` of `lib/auth/session-end.ts`. Nothing else removes
+  the data: not a render, not a part of the page that goes away, not a
+  reload.
+- A page belongs to one session, because a sign-in and a sign-out load the
+  next page in full. So the provider reads the mark once, and a different
+  mark given to the same page later is not looked at.
 - `mock.transport` is a function from `Request` to `Response`, so the
   typed client does not know that no server is behind it. A request the
   spec does not have gets no answer: it is thrown as a `TypeError`.
@@ -340,6 +408,172 @@ const api = createApiClient({
   half stored.
 - An extra field in a request is not refused: the spec forbids none.
 
+## Case page
+
+`/cases/demo` has its header and its layout so far; the review points and
+the chat are placeholders. The bar at the top holds the icon and the name
+of the app, and at the right the name of the user and "Sign out". Under it
+`CaseHeader` in `features/case` shows, in a white card, the case that
+`GET /cases/{caseId}` answers with.
+
+- The hook `useCase` in `features/case/use-case.ts` asks for the case
+  through `useApiClient()` and TanStack Query. The id is the one of the
+  route, in the request and in the key of the query. The signal of the
+  query goes to the client, so the request is cancelled when the header
+  goes away before the answer.
+- 200 is the case: the name of the client is the main heading of the page,
+  and the financial year is shown with its dates, as the spec defines it -
+  2025 is 1 July 2024 to 30 June 2025.
+- 404 is shown as "This case was not found." It is an answer and not a
+  failure, so there is no button to ask again.
+- Every other status, 400 and one the spec does not name among them, and
+  a request that got no answer are shown as "The case could not be
+  loaded." with "Try again".
+- Until the answer comes the heading reads "Case" and a status line says
+  "Loading the case...". The server sends the page in this state: in the
+  demo the mock answers in the browser only.
+- "Try again" stays in its place, inactive, while the case is asked for
+  again, so the keyboard focus is not lost. A failure that comes back is
+  said again. When the case comes, the button goes away and the focus
+  moves to the heading - unless the user has moved it to another control
+  in the meantime. The page is not scrolled to the heading.
+- Only the answer to that button moves the focus. A request that the page
+  repeats by itself - the query library asks again when the window gets
+  the focus - leaves the case on the screen while it runs and when it
+  fails, and moves no focus.
+- The messages are announced: the failure and the case that was not found
+  as alerts, the loading as a status.
+- The progress count is not in the header yet. The API does not send it:
+  it is counted from the list of review points, and comes with that list.
+
+### Checking the case page by hand
+
+The tests cover these steps in three browsers; this list is for a person
+with a browser. It was gone through by hand on 2026-12-11, in Chrome, with
+the page in its present look. What that found, and the two things it did
+not show, are under the list. Run
+`npm run dev`, or `npm run build` and `npm run start`, and open
+<http://localhost:3000> in a window at least 1100 px wide.
+
+1. Press "Continue as demo user". Expected: the case page; for a moment
+   "Loading the case...", then the heading "Demo Joinery Pty Ltd" and
+   "Financial year 2025: 1 July 2024 to 30 June 2025"; "Signed in as Demo
+   user" and "Sign out" at the right.
+2. Look at the page at this width. Expected: two columns, "Review points"
+   on the left and wider, "Chat" on the right; no "Open chat" button; the
+   page itself does not scroll.
+3. Make the window narrower than 1024 px. Expected: one column, "Review
+   points"; the chat column is gone; "Open chat" stands beside the heading.
+4. Press Tab until "Open chat" has the focus and press Enter. Expected: a
+   panel "Chat" at the right edge, the focus on "Close"; Tab does not
+   leave the panel; the page behind cannot be scrolled or pressed.
+5. Press Escape. Expected: the panel is gone and the focus is on "Open
+   chat". Open it again and close it with "Close", then with a click
+   beside the panel: the same.
+6. Open the panel and make the window wider than 1024 px. Expected: the
+   panel is gone, the chat is the right column, nothing covers the page,
+   and both columns can be used. Make the window narrow again: the panel
+   stays closed.
+7. At 320 px, by the device toolbar of the developer tools. Expected: no
+   sideways scrolling, with the panel closed and open; the panel takes the
+   whole width.
+8. Zoom the browser to 200% in a window that is narrower than 2000 px.
+   Expected: the layout of step 3, nothing cut off and no sideways
+   scrolling.
+9. In the developer tools open the session storage of the page. Expected:
+   one key, `case-review-demo`. Reload the page: the key is there with
+   the same `session`.
+10. Open <http://localhost:3000/cases/demo> in a second tab by typing the
+    address. Expected: the case page with a key of its own in its session
+    storage.
+11. In the first tab press "Sign out". Expected: the sign-in page, and the
+    key `case-review-demo` is gone from the session storage. Open
+    <http://localhost:3000/cases/demo>: the sign-in page again.
+12. Sign in again, go to another site in the same tab and come back with
+    the Back button of the browser. Expected: the case page, loaded again
+    or as it was, and the session storage holds the key.
+13. Block the site data of `localhost:3000` in the settings of the browser
+    while the case page is open, and reload. Expected: either the sign-in
+    page, when the browser drops the cookies of the session too, or "The
+    demo cannot start" with "Try again" and "Sign out". Allow the site
+    data again and press "Try again": the case page, or the same message
+    until the page is loaded again.
+
+What the check by hand found, and what it did not show:
+
+- At step 13 the page had to be loaded again after the site data was
+  allowed. The message on the page tells the visitor to reload.
+- The message "The demo cannot start" was not seen by hand. The tests show
+  it, with a refusal that a script makes.
+- At step 12 it was not established that the browser took the page from
+  its back-forward cache, so a real return from that cache is not checked.
+
+Not in this list, because a browser cannot be made to show it in a few
+minutes: the page that ends a session after 24 hours, and the error state
+of the case header.
+
+### Look
+
+One light theme: a navy bar with the icon and the name of the app, and under
+it white panels on a light grey page. `PLAN.md`, "Look", holds the approved
+direction and its colours.
+
+- The colours are design tokens in `app/globals.css`: the values once, in
+  `:root`, and a name for each role given to Tailwind. A component writes
+  `bg-surface`, `text-ink-secondary` or `border-line`, never a colour
+  value and never a colour of the stock Tailwind palette.
+- `components/ui/button.tsx` has three looks: `primary` in navy for the
+  main action, `secondary` in white with a line, and `ghost`, which takes
+  the colour of the text around it and so serves on the navy bar and on a
+  white card alike. The cursor is set there, once: a pointer on an active
+  button, "not allowed" on an inactive one.
+- `components/ui/brand.tsx` shows the icon of the app, `app/icon.svg`,
+  with its name: on the bar, on the sign-in page and on the page that says
+  the demo cannot start.
+- `components/ui/pane.ts` holds the classes of a white panel with its
+  heading row. The chat column and the chat panel of a narrow screen both
+  use them.
+- The focus ring is navy on a light surface and white on the navy bar.
+
+### Layout
+
+`CaseWorkspace` in `app/cases/case-workspace.tsx` puts the two parts of the
+page under the header: "Review points" and "Chat". Each part is a named
+region with its heading. What is inside comes from `features/review-points`
+and `features/chat`, which hold one sentence each for now.
+
+- From 1024 px the parts are two columns, the review points on the left
+  with about 65% of the width, the chat on the right with the rest. The
+  page is as high as the window: the header stays, and each column scrolls
+  by itself under its heading.
+- Below 1024 px there is one column, the review points, and the page
+  scrolls as one, header included. At 400% zoom a header that stays would
+  take most of the screen.
+- There the chat is a panel over the review points, opened with "Open chat"
+  beside the heading. On a phone it takes the whole width; on a wider
+  screen it stands at the right edge.
+- While the panel is open the focus stays inside it and the rest of the
+  page cannot be reached or scrolled. Escape, "Close" and a press beside
+  the panel close it, and the focus goes back to "Open chat".
+- The panel is `components/ui/side-panel.tsx`, our component over the
+  Dialog of Radix. No code of ours keeps the focus, listens for Escape or
+  stops the scrolling. It appears and goes at once: nothing moves, so there
+  is nothing for `prefers-reduced-motion` to switch off.
+- The chat is in the page once at a time, in the column or in the panel. It
+  starts again when it moves between them: when the panel opens, and when
+  the width crosses 1024 px. A panel left open goes when the screen gets
+  wide and does not come back by itself. Stage 3 has to keep the state of
+  the chat above both places; `PLAN.md` says so.
+- A panel that is open when the screen gets wide leaves nothing behind: no
+  cover over the page, no lock on its scrolling, no hold on the focus.
+  "Open chat" is not shown on a wide screen, so the focus goes to the page
+  itself and not to a control.
+- The two columns start at 64rem, the `lg` of Tailwind: 1024 px at the
+  usual text size of a browser, later with a larger one.
+- The server does not know the width. It sends both columns and the button,
+  and the styles show what fits, so nothing jumps when the page starts.
+- No sideways scrolling from 320 px, also with the text at twice its size.
+
 ## Available commands
 
 | Command | What it does |
@@ -378,8 +612,8 @@ own. Why there are two tools, and what each of them covers, is explained in
 ## Tests
 
 So far the tests cover the settings, sign-in, the pages behind it, the API
-client and the mock of the API. The tests of each screen come with that
-screen.
+client, the mock of the API and the header of the case page. The tests of
+each screen come with that screen.
 
 ### Unit and component tests
 
@@ -401,8 +635,9 @@ The tests of sign-in run the real library through its HTTP handler; nothing
 of it is replaced by a stub:
 
 - `lib/env.test.ts` - the settings: a valid set, each missing value, a
-  wrong address, a short secret, a wrong `true` or `false`, and an error
-  message that never repeats a value.
+  wrong address, a short secret, a wrong `true` or `false`, the address of
+  an API in its allowed and refused forms, and an error message that never
+  repeats a value.
 - `lib/auth/server.test.ts` - a demo session and its cookies; the check of
   a session with no cookies, with changed cookies and with a part missing;
   the end of a session after 24 hours, with the clock moved and no waiting;
@@ -451,8 +686,38 @@ server:
   the spec does not allow: the type check fails if one of them compiles.
 - `app/cases/query-client.test.ts` and `app/cases/query-provider.test.tsx` -
   a query client of its own for every call on the server, one client kept
-  across renders in the browser, and a client that is emptied, with its
-  requests cancelled, when the session ends.
+  across renders in the browser, a request and a change that are sent also
+  when the browser says it has no network, and a client that is emptied,
+  with its requests cancelled, when the session ends.
+- `lib/api/provider.test.tsx` - a part of a page gets the client that was
+  given, and is refused with no provider above it.
+- `app/cases/case-workspace.test.tsx` - the layout with the real panel, on
+  a stand-in for the width of the screen, which jsdom does not know: two
+  named regions on a wide screen; no chat in the page on a narrow one until
+  the panel is opened; the panel opened with the keyboard, the focus kept
+  inside it, the rest of the page out of reach, Escape and "Close" with
+  the focus back on "Open chat"; a panel left open when the screen gets
+  wide. `app/cases/case-workspace.server.test.tsx` - what the server
+  sends, in Node.js, where there is no window to ask for a width.
+- `features/case/case-header.test.tsx` - the header of the case with the
+  real query client. With the real mock behind the API client: the loading
+  line, then the client and the financial year of the answer; a case the
+  API does not have. With a small transport in place of a server, because
+  the mock never fails this request: the id of the route in the request,
+  and a new request for another id; the request cancelled when the header
+  goes away; a failure - a status of the spec, a status it does not name,
+  a lost connection - shown at once and asked for only once; "Try again",
+  which keeps the button and its focus while it asks, says a second
+  failure again, and puts the focus on the heading when the case comes,
+  without scrolling to it, but takes it from no other control; a request
+  the page repeats by itself, which keeps the case on the screen while it
+  runs and when it fails, and moves no focus, also after a try of the user
+  that failed; "Try again" pressed while the browser says it has no
+  network, which still sends the request.
+- `app/cases/api-provider.test.tsx` - who answers: with the address of an
+  API the requests go there with `fetch` and no demo data is opened; with
+  none the mock answers and no server is asked. And the real sign-out on
+  the page where the demo cannot start.
 
 The tests of the mock run the real mock over the session storage of jsdom,
 with the timers of the test tool in place of waiting:
@@ -495,6 +760,21 @@ with the timers of the test tool in place of waiting:
   just before a request, while a change waits for its answer and in the
   middle of an answer stream; the end of an old session, which leaves the
   data of a new one.
+- `lib/mock-api/provider.test.tsx` - the provider with the real client,
+  mock, storage and end of a session, under Strict Mode: one client across
+  renders and a part of the page put back, with nothing removed; a reload,
+  which keeps the work, and another session, which starts again; a render
+  alone, which touches no storage; a request sent from an effect of the
+  page, answered although it comes before the effect of the provider; a
+  browser that refuses the session storage in three ways, with the message,
+  "Try again" and the way to sign out, and the demo that starts once the
+  storage is given, with the focus on the heading and a notice for
+  assistive technology; the end of the session, which cancels what is running,
+  removes the data and refuses what comes later; a session whose time is
+  up, ended at the next request.
+- `lib/mock-api/provider.server.test.tsx` - the same provider rendered in
+  Node.js, where there is no session storage: it renders, and its client
+  sends nothing.
 - `lib/auth/session-end.test.ts` and
   `features/sign-in/session-end.test.tsx` - the end of a session in the
   page: every cleanup runs, also when one throws, and at once when it is
@@ -512,6 +792,43 @@ Checks that were made once by hand and are not repeated by a test:
   `application/json`, a reset that cancels nothing, a timer left after
   Stop and a write with no check of who holds the key. Each one failed a
   test.
+- The defects of the next three entries were all planted again on
+  2026-12-11, on the code of the case page as stage 1.7 leaves it. A later
+  change to that code is not covered by them.
+- Twelve defects were planted in the provider of the mock, one at a time:
+  no `mock.close` at the end of the session, no `sessionHasEnded`, a fixed
+  text in place of the mark, a new client at every render, the session
+  storage read on the server, the mock started while React renders, a
+  request that does not start the mock, no check that the storage took the
+  data, a refusal that is not shown, no way back after a refusal, no focus
+  on the heading after a late start, and no notice of it. Each one failed
+  a test.
+- Twelve defects were planted in the header of the case, one at a time: no
+  signal given to the client, the repeats of the query library switched
+  back on, 404 taken as a failure, any other status taken as the case, a
+  key without the id of the case, no focus on the heading, the focus
+  taken from another control, the focus moved at every answer, the page
+  scrolled to the heading, a button that leaves while the case is asked
+  for again, a loading line over a case that is asked for again, and a
+  request that waits for the network. Each one failed a test. So did a
+  change that waits for the network, planted in the query client.
+- Four defects were planted in the layout, one at a time: a panel that
+  comes back when the screen is narrow again, the width asked for on the
+  server, the chat in the page twice, and a button of the panel that is
+  not the trigger of the library. Each one failed a test.
+- On 2026-12-11, on the same code, with `API_BASE_URL` set to an address
+  where nothing answers, a script opened the production build in Chromium
+  as the demo user. The page asked
+  that address for the case, with the slash at the end of the setting
+  dropped. It showed "The case could not be loaded." with "Try again"; a
+  press with the keyboard sent the request once more and left the focus on
+  the button. Nothing was put into the session storage, also after a
+  reload. This is the error state of the header in a browser, seen by a
+  script and not by a person.
+- A server given an address of an API that is not allowed did not start,
+  and its message showed no part of the value. That was checked on
+  2026-12-11 on an earlier build of this stage; the code that reads the
+  setting has not changed since.
 
 ### End-to-end and accessibility tests
 
@@ -532,10 +849,53 @@ npm run e2e:ui    # the same tests in the interactive mode of Playwright
 
 - The tests are in `e2e/` and end in `.spec.ts`.
 - One test signs in, as the demo user: a case page asked for with no
-  session, the sign-in, the case page with its accessibility check, a case
-  id that does not exist answered with 404, the sign-out, and the case page
-  refused again. It is the only one: the server lets three sign-ins through
+  session, the sign-in, the case page with the client and the financial
+  year of the demo case in its header, with its accessibility check, with
+  its layout and with
+  the demo data opened in the session storage, a case id that does not
+  exist answered with 404, the sign-out, which removes that data, and the
+  case page refused again. It is the only one: the server lets three sign-ins through
   from one address in ten seconds, and three browsers run.
+- The layout is checked inside that test, in `e2e/case-layout.ts`: at
+  1440, 1280, 1024, 960, 768, 390 and 320 px the two columns or the one,
+  and no sideways scrolling; at 1366 x 768 two columns that scroll each by
+  itself under a header that stays; below 1024 px a page that scrolls as
+  one; the chat panel opened and closed with the keyboard, with its button
+  and with a press beside it, and the focus back on "Open chat"; a panel
+  left open when the screen gets wide, which leaves no cover, no scroll
+  lock and no hold on the focus, and stays closed when the screen is
+  narrow again; the axe check with the panel open; the text at twice its
+  size at 1280, 1024 and 320 px.
+- The demo data and the end of a session are checked inside that test too,
+  in `e2e/case-session.ts`, in tabs and browser contexts that share its
+  session:
+  - a reload keeps the demo data. The page has no control that stores a
+    decision yet, so the test writes one into the session storage in the
+    form the mock stores it;
+  - another tab and another browser context have data of their own;
+  - a browser that refuses the session storage gets the message with "Try
+    again" and "Sign out", passes the axe check, and the demo starts once
+    the storage is allowed, with the focus on the heading of the case and
+    the start said to assistive technology. The refusal is made by a
+    script of the test, which a browser obeys at once: a permission
+    changed in the settings of a real browser can need a reload;
+  - the time of the session runs out in an open page: the page removes its
+    data and leaves for the sign-in page;
+  - the user comes back to a tab whose timers did not run: the same;
+  - the time of the session runs out in a page that cannot start the demo:
+    the page leaves for the sign-in page all the same;
+  - a demo that starts 23 hours late, after "Try again", still ends its
+    session at the 24 hours of the sign-in.
+- The last four move the clock of the page only, with the clock of
+  Playwright. The server still knows the session, so it sends the page from
+  the sign-in page back to the case. They check what the page does at the
+  end of a session. That the server refuses a session after its 24 hours is
+  checked in `lib/auth/server.test.ts`, and the two were never checked
+  together on a session that really ran out.
+- Two events are made by the test, because Playwright cannot produce them:
+  the page is told that it is shown again (`visibilitychange`), and that it
+  came out of the back-forward cache (`pageshow`). Its browsers do not keep
+  a page in that cache at all, so a real return from it is not checked.
 - They test the production build. Playwright starts the server and stops
   it. Port 3100 must be free; a development server on port 3000 can keep
   running.
@@ -593,6 +953,14 @@ Done:
   against the spec
 - the end of a session in the page: after a sign-out and when the time of
   the session is up
+- the API client of the case page: the mock answers it by default, and one
+  setting of the server points it at a real API instead
+- the header of the case page: the client and the financial year from the
+  API, with its loading, error and not-found states
+- the layout of the case page: two columns that scroll by themselves from
+  1024 px, one column with the chat as a panel below that
+- a message with "Try again" and "Sign out" when the browser refuses the
+  session storage
 - two commands for the AI coding assistant in `.claude/skills/`:
   `/project-verify` runs the checks, `/project-review` reviews a change
   before it is committed
@@ -605,20 +973,42 @@ Checked by hand on a local run:
 - sign-out, and the case page refused with no session
 - a sign-in cancelled at Microsoft, and a return with the Back button of
   the browser
-- both pages at a width of 320 px and with the keyboard alone
 - no email address and no id on the case page
+- the case page in its present look, on 2026-12-11 in Chrome, by the steps
+  under [Checking the case page by hand](#checking-the-case-page-by-hand),
+  but for the two things named there
+
+Both pages were also checked at a width of 320 px and with the keyboard
+alone when the sign-in was built. They look different now: for the case
+page the steps above take the place of that check, and for the sign-in
+page it was not repeated.
 
 The steps for Microsoft are under
 [Checking the Microsoft sign-in by hand](#checking-the-microsoft-sign-in-by-hand).
 
-Not checked yet: sign-in on a deployed app. The end of a session in the
-page was checked by tests only, not by hand in a browser: its timer, a tab
-that comes back and a page from the cache of the browser.
+Not checked yet:
+
+- sign-in on a deployed app
+- the sign-in page in its present look at a width of 320 px and with the
+  keyboard alone, by hand
+- a session that really ran out after its 24 hours, on the server and in
+  an open page at once: the tests move the clock of the page only
+- a real return of the case page from the back-forward cache of a browser
+- the message "The demo cannot start" by hand: the tests make the refusal
+  with a script
+- a real API: none was ever connected, and with `API_BASE_URL` set a
+  request is checked by a test with `fetch` replaced
+- the error state of the case header by a person, and its not-found state
+  in a browser at all: in the demo the mock does not fail this request, so
+  the component tests show them, and a script saw the error state once
+- a touch screen and iOS Safari
 
 Not built yet, planned in [PLAN.md](PLAN.md):
 
-- the case page with the review points and the chat; until it exists no
-  page uses the mock
+- the review points and the chat themselves: each is one sentence for now;
+  the progress count of the header comes with the review points
+- an error page and a not-found page of our own: for now Next.js shows its
+  own. They come with the final pass
 - a deployed version
 
 ## License

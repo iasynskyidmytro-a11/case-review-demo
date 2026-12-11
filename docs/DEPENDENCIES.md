@@ -41,7 +41,7 @@ CI, has no such cache.
 | `next` | 16.4.6 | the framework: routing, rendering on the server, the build | MIT | together with `@next/eslint-plugin-next`, the same version | React Router in framework mode; Vite if no server is needed |
 | `react` | 19.3.1 | the interface library | MIT | together with `react-dom`, the same version; `next` names the React versions it accepts | nothing without rewriting the screens |
 | `react-dom` | 19.3.1 | renders React on the server and in the browser | MIT | together with `react` | nothing, it belongs to React |
-| `@tanstack/react-query` | 5.108.4 | the cache of API answers in the browser: loading and error states, a change shown at once and rolled back on failure. So far only its provider is in place, around the case pages | MIT | inside the 5 line as usual; it names the React versions it accepts | SWR; state and effects of React by hand |
+| `@tanstack/react-query` | 5.108.4 | the cache of API answers in the browser: loading and error states, a change shown at once and rolled back on failure. Its provider is around the case pages, and the header of a case is its first query. Its own repeats of a failed query are switched off: a failure is shown at once, with a button to try again. So is its wait for the network: a request is sent whatever the browser says, because the mock needs no network | MIT | inside the 5 line as usual; it names the React versions it accepts | SWR; state and effects of React by hand |
 | `@radix-ui/react-dialog` | 1.3.2 | the chat panel of a narrow screen: the focus kept inside the panel, Escape, the focus put back on the button that opened it, the rest of the page out of reach and not scrolling. Used only in `components/ui/side-panel.tsx` | MIT | read the release notes of every version in between, then run the tests in `app/cases` and the end-to-end tests; it brings 23 packages of its own, 16 of them from Radix with exact versions | the `dialog` element of the browser; Ariakit; React Aria |
 | `better-auth` | 1.7.30 | sign-in: sessions in signed cookies with no database, the standard sign-in endpoints, the Microsoft sign-in through its built-in provider, the demo session through its `anonymous` plugin, the limit on sign-in requests, the browser client that the buttons call | MIT | this version is the one `PLAN.md` approves; another one is taken only by agreement, and only after the tests in `lib/auth` pass on it. A security fix is still taken at once | Auth.js (`next-auth`); MSAL for Node.js with session code of our own |
 
@@ -103,6 +103,14 @@ pinned to a commit, and a comment beside it names the release.
 - The WebKit build of Playwright is close to Safari but is not Safari.
 - axe finds only a part of the accessibility problems. A passing check does
   not mean the page meets WCAG; the checks by hand stay.
+- In the Firefox that Playwright 1.65.1 brings (159.0) a script that reads
+  the property `ariaLabelledByElements` of an element can crash the page.
+  It was seen on the two sections of the case page, which are made on the
+  server and then taken over by React in the browser; not on the section
+  of the sign-in page, and not on an element a script has made. axe 4.14.1
+  reads that property for every `aria-labelledby`, so its check ended with
+  "Page crashed". The two sections are therefore named with `aria-label`.
+  Whether a Firefox that people install does the same was not checked.
 
 ## The sign-in library
 
