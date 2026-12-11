@@ -36,6 +36,7 @@ CI, has no such cache.
 | `next` | 16.4.6 | the framework: routing, rendering on the server, the build | MIT | together with `@next/eslint-plugin-next`, the same version | React Router in framework mode; Vite if no server is needed |
 | `react` | 19.3.1 | the interface library | MIT | together with `react-dom`, the same version; `next` names the React versions it accepts | nothing without rewriting the screens |
 | `react-dom` | 19.3.1 | renders React on the server and in the browser | MIT | together with `react` | nothing, it belongs to React |
+| `@tanstack/react-query` | 5.108.4 | the cache of API answers in the browser: loading and error states, a change shown at once and rolled back on failure. So far only its provider is in place, around the case pages | MIT | inside the 5 line as usual; it names the React versions it accepts | SWR; state and effects of React by hand |
 | `better-auth` | 1.7.30 | sign-in: sessions in signed cookies with no database, the standard sign-in endpoints, the Microsoft sign-in through its built-in provider, the demo session through its `anonymous` plugin, the limit on sign-in requests, the browser client that the buttons call | MIT | this version is the one `PLAN.md` approves; another one is taken only by agreement, and only after the tests in `lib/auth` pass on it. A security fix is still taken at once | Auth.js (`next-auth`); MSAL for Node.js with session code of our own |
 
 ## Used in development only
