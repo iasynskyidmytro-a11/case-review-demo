@@ -72,6 +72,9 @@ CI, has no such cache.
 | `playwright-core` | 1.65.1 | `@axe-core/playwright` asks for it as a peer. It is a direct dependency so that the project has one copy of it | Apache-2.0 | together with `@playwright/test`, the same version | nothing, it belongs to Playwright |
 | `orval` | 8.52.0 | generates the API client in `lib/api/generated` from the spec (`npm run api:generate`) and checks that it is current (`npm run api:check`). Nothing of it runs in the app: the generated files import no package | MIT | read the release notes, generate again and read the difference in the generated files as a change of its own; then the tests in `lib/api` must pass | `@hey-api/openapi-ts`; `openapi-typescript` with `openapi-fetch`, which get no further updates |
 | `@redocly/cli` | 2.84.0 | lints the spec (`npm run api:lint`) with the rules in `redocly.yaml` | MIT | a new version can bring new rules, so the lint can start to fail on the same spec | Spectral (`@stoplight/spectral-cli`) |
+| `ajv` | 8.20.0 | checks the answers of the mock against the schemas of the spec in the contract test, through its build for JSON Schema 2020-12 (`ajv/dist/2020`). Nothing of it runs in the app | MIT | inside the 8 line as usual, then run the tests in `lib/mock-api`; `ajv-formats` must accept it | `@hyperjump/json-schema`, which knows the dialect of OpenAPI 3.1 and brings twelve more packages |
+| `ajv-formats` | 3.0.1 | the `uuid` and `date-time` formats for Ajv, which knows no format by itself | MIT | it names the Ajv versions it accepts | formats written by hand for Ajv |
+| `yaml` | 2.9.1 | reads `openapi/case-review.yaml` in the contract test | ISC | inside the 2 line as usual; Vite and Orval use the same copy | `js-yaml`, which needs a package of types beside it |
 | `@axe-core/playwright` | 4.14.1 | the accessibility check inside the end-to-end tests; it brings `axe-core`, which holds the rules | MPL-2.0 | a new version can bring new rules, so the check can start to fail on old code | `axe-core` loaded into the page by hand |
 
 ## Used by CI
@@ -144,6 +147,21 @@ pinned to a commit, and a comment beside it names the release.
   `onAPIError.errorURL` sends it to `/sign-in` instead, with the reason in
   the `error` parameter. The page shows one of its own messages for it and
   never the parameter itself.
+- The browser client of the library can keep watch on a session by
+  itself: it asks the server for the session again when the window gets
+  the focus, when the browser is online again, when another tab says so,
+  and every so many seconds when `sessionOptions.refetchInterval` is set.
+  It does that for a page that reads the session through the client, which
+  no page here does. The end of a session in the page is not built on it,
+  for three reasons. Every such check is a request to the server, and the
+  one at an interval is polling. A session here lasts a fixed 24 hours and
+  is never made longer, so its end is known when the page is made: the
+  server says once how long is left, and one timer in
+  `lib/auth/session-end.ts` waits for it and sends nothing. And the
+  library would only say that the session is gone: cancelling the requests
+  and removing the demo data and the cached answers stays our own code
+  either way. What the library does and this timer does not: it hears of
+  a sign-out in another tab. `PLAN.md` lists that as an accepted limit.
 - No `server-only` package is installed: a build of Next.js handles that
   marker by itself. The unit tests give the marker an empty module in
   `vitest.setup.ts`.
@@ -219,6 +237,34 @@ More about the tools:
   ones, each raised to an error. `.redocly.lint-ignore.yaml` holds the one
   place where a rule is passed over, with the reason. The tool reports its
   use to its maker by default; `redocly.yaml` switches that off.
+
+## The contract test of the mock
+
+- The test reads the spec file itself, not the generated client, so it is a
+  second reading of the spec that does not go through Orval.
+- Ajv, `ajv-formats` and `yaml` were in the dependency tree before, brought
+  by Orval and Vite. As direct dependencies they add no package: Ajv 8
+  moves to the top of `node_modules`, and the Ajv 6 that ESLint asks for
+  moves under `eslint`.
+- Ajv runs in strict mode: a keyword it does not know, in a schema of the
+  spec, stops the test. To follow a `$ref` Ajv compiles the root of the
+  document too, so `lib/mock-api/spec-contract.ts` names the seven members
+  of this document and `discriminator` as known words that check nothing.
+  A new member at the root of the spec has to be added there.
+- `discriminator` adds nothing to the check: `oneOf` with a `const` in each
+  branch already accepts exactly one kind of event. With the option of Ajv
+  for that keyword, strict mode refuses the schema of the stream event,
+  which has no `type` of its own.
+- Ajv checks data against a schema. That an operation has a status at all,
+  and its content type, is looked up in the spec by the helper. The media
+  type is read by `MIMEType` of Node.js: the type must be the one of the
+  spec, and of the parameters only `charset=utf-8` is let through.
+- The spec forbids no extra field, so neither does the test: an answer with
+  a field the spec does not name passes.
+- The `uuid` format of `ajv-formats` also accepts the form
+  `urn:uuid:...`. The mock does not: it takes the 36 characters only.
+- A path that the test reads starts at the root of the project, so the
+  tests are started from there, as every command of the project is.
 
 ## Lint and format: two tools, one job each
 

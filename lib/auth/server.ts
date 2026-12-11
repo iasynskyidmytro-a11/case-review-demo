@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { betterAuth } from "better-auth";
 import { anonymous } from "better-auth/plugins/anonymous";
 import { microsoftProvider } from "@/lib/auth/microsoft";
@@ -8,7 +9,11 @@ import { SIGN_IN_PATH } from "@/lib/routes";
 const SESSION_SECONDS = 60 * 60 * 24;
 
 export type CurrentSession = {
-  expiresAt: Date;
+  // Counted at the moment of the check.
+  endsInMs: number;
+  // The same at every check of a session, different for every session, and
+  // none of its secrets: a page may hold it.
+  mark: string;
   user: { name: string; isDemoUser: boolean };
 };
 
@@ -89,7 +94,8 @@ export function createAuth(env: Env): Auth {
       const found = await auth.api.getSession({ headers });
       if (found === null) return null;
       return {
-        expiresAt: found.session.expiresAt,
+        endsInMs: found.session.expiresAt.getTime() - Date.now(),
+        mark: createHash("sha256").update(found.session.id).digest("base64url"),
         user: {
           name: found.user.name,
           isDemoUser:

@@ -76,6 +76,10 @@ small commits. Every task is built in a branch of its own and goes into
 - Pages behind the sign-in are checked on the server. Signing out, or a
   session that has ended, leads back to the sign-in page and clears the demo
   data and the cached answers; signing in again starts from the starting set.
+- A session also ends in a page that stays open. When its time is up, or
+  when the user comes back to a tab after that, the page cancels what is
+  running, clears the demo data and the cached answers and goes to the
+  sign-in page. After that moment the mock stores nothing.
 - The demo-user entry is switched by a setting that the server checks. When
   it is off, the address that creates a demo session does not exist.
 - Secrets live in the settings of the host, never in the code.
@@ -105,6 +109,15 @@ How it is built:
 - The library is told not to keep the tokens of Microsoft: no account cookie
   (`storeAccountCookie: false`), and its documented hooks remove the tokens
   before a record is written.
+- The server gives a page two things about its session: how long it still
+  lasts, and a mark. The mark is a hash of the id the library gives the
+  session, so it is the same at every check, different for every session,
+  and none of the secrets of the session. The demo data in the browser is
+  kept under it.
+- The page counts the time that is left from the moment the number reaches
+  it, and keeps the earliest end it was ever given. So it ends a session a
+  little later than the server does, by the time the page took to load, and
+  never earlier.
 
 Known limits, accepted for a demo:
 
@@ -121,6 +134,9 @@ Known limits, accepted for a demo:
   one can be refused (`account_not_linked`).
 - The administrators of another organisation can forbid its people to sign
   in to an app they do not know. The demo-user entry is their way in.
+- A sign-out in one tab is not told to the other tabs. Another tab notices
+  it at its next page load, or when the time of the session is up, and keeps
+  its own demo data until then.
 
 Still to check, on the trial deploy in stage 1: the header in which the host
 gives the address of the visitor, set as the only one the rate limit trusts;
@@ -208,8 +224,11 @@ the order and the content of the events.
 | TanStack Query for server state | accept / reject shown at once and rolled back on failure is its standard case |
 | The mock runs in the browser, as the transport of the typed client: a function from `Request` to `Response` | every visitor has their own data; no demo data is stored on a server; any host will do |
 | The mock applies a change to the newest data in one step, after its delay, and never keeps a copy across a wait. Reset cancels what is still running, and an answer that comes late cannot bring old data back | the demo controls make requests slow on purpose, so two changes at once and a reset in the middle do happen |
-| Demo data is kept in the session storage of the browser, with a version mark | a reload keeps the work and a new visit starts clean; data of an older version, or data that cannot be read, is replaced by the starting set |
+| Demo data is kept in the session storage of the browser, with a version mark and the mark of the session | a reload keeps the work and a new visit starts clean; data of an older version, of another session, or data that cannot be read, is replaced by the starting set. A page takes the key over only when it opens the storage, and changes the data only while the key holds its own: a page of an old session can neither write over the data of a new one, nor remove it, nor take the key back |
 | The mock logic is plain functions, used by the app and by the tests | the tests and the demo cannot drift apart |
+| The contract test reads the spec itself and checks with Ajv, in strict mode: the real requests and answers of the mock, and the answer stream as it is sent | a second reading of the spec that does not go through the generator; a mock that drifts from the spec fails the test |
+| The mock checks its requests by hand, a few fields each; the contract test compares these checks with the schemas of the spec | no schema library runs in the browser for two small request bodies, and the checks still cannot drift from the spec unseen |
+| The mock can make the next chat answer fail, as it can the next save. No demo control shows it; the tests use it | the error event of the answer stream can be tested through the real mock |
 | Better Auth without a database, set up as "Sign-in" describes | it meets what this plan asks of sign-in with its own settings, and no database is needed for this |
 | A demo-user entry beside the Microsoft sign-in | some organisations do not let their people sign in to unknown apps; a visitor must always get in |
 | Libraries that shape the architecture sit behind one module of ours: sign-in, the API client together with its reader of the answer stream, the demo data storage. Radix is used through our own interface components, TanStack Query through the hooks of a feature. React and Tailwind are used directly | replacing one of them changes one module, and nothing is wrapped for the sake of wrapping |
@@ -240,7 +259,10 @@ the session check on the case page and sign-out, checked by hand on a local
 run with a personal Microsoft account, a work one and one that has no email
 address; step 1.5, the API contract: the spec with its lint, the generated
 client behind `lib/api` with the check that it is current, and the TanStack
-Query provider around the case pages.
+Query provider around the case pages; step 1.6, the mock of the API: the
+starting set, the demo data in the session storage, all eight requests with
+the answer stream, reset, slow requests and a save that fails, the end of a
+session in the page, and the contract test. No page uses the mock yet.
 
 Microsoft sign-in needs an app registration in Microsoft Entra, and it exists.
 The sign-in is checked by hand, by the steps in the README: an automated test

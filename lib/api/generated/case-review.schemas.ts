@@ -109,7 +109,7 @@ export type ChatRole = "user" | "assistant";
  * A message of the user to store and answer.
  */
 export interface ChatMessageInput {
-  /** Made by the client, so a retry can name the message. */
+  /** Made by the client, so a retry can name the message. The UUID is accepted in upper or lower case and is stored in lower case, so the same UUID in another case names the same message. */
   id: string;
   /**
    * @minLength 1
@@ -122,11 +122,12 @@ export interface ChatMessageInput {
  * A stored chat message.
  */
 export interface ChatMessage {
+  /** The id of the message, always in lower case. */
   id: string;
   role: ChatRole;
   text: string;
   createdAt: string;
-  /** On an answer, the id of the message of the user it answers. A message of the user does not have this field. */
+  /** On an answer, the id of the message of the user it answers, in lower case. A message of the user does not have this field. */
   inReplyTo?: string;
 }
 

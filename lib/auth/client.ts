@@ -1,7 +1,8 @@
 import { createAuthClient } from "better-auth/client";
 import { anonymousClient } from "better-auth/client/plugins";
 import type { SignInFailure } from "@/lib/auth/failure";
-import { DEMO_CASE_PATH, SIGN_IN_PATH } from "@/lib/routes";
+import { endSession } from "@/lib/auth/session-end";
+import { DEMO_CASE_PATH } from "@/lib/routes";
 
 function makeClient() {
   return createAuthClient({ plugins: [anonymousClient()] });
@@ -52,6 +53,6 @@ export async function signInAsDemoUser(): Promise<SignInFailure | null> {
 
 export async function signOut(): Promise<boolean> {
   const failure = await failureOf(() => getClient().signOut());
-  if (failure === null) window.location.assign(SIGN_IN_PATH);
+  if (failure === null) endSession();
   return failure === null;
 }
