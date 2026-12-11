@@ -1,1 +1,45 @@
 @import "tailwindcss";
+
+/* The colours of the app, by role. A component names a role and never a
+   value, so a colour is changed here and nowhere else. */
+:root {
+  --brand: #183b56;
+  --brand-hover: #0f2a3f;
+  --on-brand: #ffffff;
+  --success: #0b6b52;
+  --success-surface: #e2f5ed;
+  --error: #9f2d2d;
+  --error-surface: #fbeaea;
+  --page: #edf1f5;
+  --surface: #ffffff;
+  --surface-muted: #f6f8fb;
+  --accent-soft: #e8eef4;
+  --line: #dce3ea;
+  --line-strong: #c3cbd6;
+  --ink: #14202c;
+  --ink-secondary: #465668;
+  /* For the white surface only: on the page background it is too pale to
+     read by WCAG AA, 4.2 to 1. */
+  --ink-muted: #64748b;
+}
+
+/* `inline` makes a class such as `bg-page` point at the variable above and
+   not at a copy of its value. */
+@theme inline {
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-on-brand: var(--on-brand);
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+  --color-error: var(--error);
+  --color-error-surface: var(--error-surface);
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-accent-soft: var(--accent-soft);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-muted: var(--ink-muted);
+}

@@ -70,7 +70,7 @@ export function SignInForm({
       {failure === null ? null : (
         <p
           role="alert"
-          className="mt-4 rounded-md border border-red-700 bg-red-50 px-3 py-2 text-red-900"
+          className="mt-4 rounded-lg border border-error bg-error-surface px-3 py-2 text-error"
         >
           {MESSAGES[failure]}
         </p>

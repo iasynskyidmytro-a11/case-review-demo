@@ -2,7 +2,7 @@
 
 import { type ComponentProps, useSyncExternalStore } from "react";
 
-type Variant = "primary" | "secondary";
+type Variant = "primary" | "secondary" | "ghost";
 
 type ButtonProps = Omit<ComponentProps<"button">, "type" | "disabled"> & {
   variant?: Variant;
@@ -10,18 +10,23 @@ type ButtonProps = Omit<ComponentProps<"button">, "type" | "disabled"> & {
 };
 
 const BASE =
-  "inline-flex min-h-11 items-center justify-center rounded-md px-4 py-2 text-base font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700";
+  "inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-base font-medium focus-visible:outline-2 focus-visible:outline-offset-2";
 
+// `ghost` takes the colour of the text around it, so one button reads on
+// the brand bar and on a white surface alike.
 const ACTIVE: Record<Variant, string> = {
-  primary: "bg-slate-900 text-white hover:bg-slate-700",
+  primary:
+    "bg-brand text-on-brand hover:bg-brand-hover focus-visible:outline-brand",
   secondary:
-    "border border-slate-500 bg-white text-slate-900 hover:bg-slate-100",
+    "border border-line-strong bg-surface text-ink hover:bg-surface-muted focus-visible:outline-brand",
+  ghost:
+    "border border-current/40 hover:bg-current/10 focus-visible:outline-current",
 };
 
 const INACTIVE: Record<Variant, string> = {
-  primary: "cursor-not-allowed bg-slate-500 text-white",
-  secondary:
-    "cursor-not-allowed border border-slate-300 bg-slate-100 text-slate-600",
+  primary: "bg-ink-muted text-on-brand",
+  secondary: "border border-line bg-surface-muted text-ink-secondary",
+  ghost: "border border-current/25 opacity-70",
 };
 
 function subscribe() {
@@ -55,7 +60,7 @@ export function Button({
       // focus would be lost in the middle of an action.
       aria-disabled={off}
       onClick={off ? undefined : onClick}
-      className={`${BASE} ${off ? INACTIVE[variant] : ACTIVE[variant]} ${className}`}
+      className={`${BASE} ${off ? `cursor-not-allowed ${INACTIVE[variant]}` : `cursor-pointer ${ACTIVE[variant]}`} ${className}`}
       {...rest}
     />
   );

@@ -18,19 +18,18 @@ export function SignedInUser({ name }: { name: string }) {
 
   return (
     <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2">
-      <p className="min-w-0 break-words">
+      <p className="min-w-0 break-words text-sm font-medium">
         <span className="sr-only">Signed in as </span>
         {name.trim() === "" ? "Signed-in user" : name}
       </p>
-      <Button
-        variant="secondary"
-        inactive={state === "running"}
-        onClick={leave}
-      >
+      <Button variant="ghost" inactive={state === "running"} onClick={leave}>
         {state === "running" ? "Signing out..." : "Sign out"}
       </Button>
       {state === "failed" ? (
-        <p role="alert" className="w-full text-right text-red-900">
+        <p
+          role="alert"
+          className="w-full rounded-lg bg-error-surface px-3 py-1 text-right text-sm text-error"
+        >
           Sign-out did not work. Try again.
         </p>
       ) : null}
