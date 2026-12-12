@@ -31,9 +31,13 @@ passed CI.
 - Filter (all / open / decided) and a progress count.
 - Loading, empty and error states for every request. A failed save rolls back
   and offers Retry.
-- Chat: history, a streamed answer, Stop, Retry after an error.
+- Chat: history, a streamed answer, Stop, and "Try again" after an error,
+  after Stop and after a reload. The text of an answer can be copied. In
+  the demo a prepared answer can name
+  phrases of its text that are picked as the next message, and the chat
+  has three jokes.
 - Demo controls: put the data back, make requests slow, make the next save
-  fail - so that the states above can be seen.
+  or the next chat answer fail - so that the states above can be seen.
 - The working set-up for the AI agent: one rules file and two or three
   commands that are really used. No more than this project needs.
 
@@ -195,6 +199,28 @@ top, and under it a quiet working surface of white panels on light grey.
   width, not the width of the window: in a narrow card that column is a band
   across the card, between what was found and the suggested step, and the
   state moves under the title.
+- In the chat a message of the user stands at the right, on the soft
+  accent, and an answer at the left, white with the strong line around it.
+  Each has above it, in words, who wrote it, and its corner on that side is
+  the small one. A chat with no messages says so in the middle of the list,
+  under a small picture; in the demo a first message of the assistant
+  stands there in its place. What belongs to an answer stands under it, at the
+  left: that it is being written, that it was stopped, that it failed, and
+  "Try again".
+- A phrase of an answer that can be picked as the next message is a small
+  label inside the text: the strong line around it, the quieter surface
+  under it, its words in the colour of the brand.
+- A message of the assistant has a small button with a picture of two
+  sheets at its top right corner: on the line of "Assistant", in line with
+  the right edge of the answer, so it never lies over the text. It is
+  always there. After a copy the picture is a tick for two seconds.
+- An answer that is a dialogue has the name of each speaker in bold at the
+  left, and what the speakers say in one column beside the names. A line
+  that nobody says runs across the whole width.
+- Under the messages a strong line runs across the chat, and under it
+  stands the message field: its label, the field, and below it a hint at
+  the left with "Send" at the right. The field is one line high and grows
+  with its text up to about six lines; a longer text scrolls inside it.
 
 | Role | Colour |
 |---|---|
@@ -271,15 +297,18 @@ the order and the content of the events.
 
 | Moment | What happens |
 |---|---|
-| Send | the message of the user appears at once |
+| Send | Enter or "Send" sends the message, and Shift+Enter starts a new line; the message of the user appears at once |
 | Streaming | the answer grows as the pieces arrive; Send turns into Stop |
 | Stop | the request is cancelled; the part already received stays and is marked as stopped; nothing changes after the cancellation |
-| Error, or a stream that ends without `done` | the part already received stays; the error is shown with Retry |
-| Retry | the answer is asked for again by the id of the message; the message of the user is not sent twice |
-| Reload | the finished history is back |
-| Reset | a running answer is cancelled and the history is emptied |
+| Error, or a stream that ends without `done` | the part already received stays; the error is shown with "Try again" |
+| Try again | offered under the last question when it has no answer and no answer is running: after an error, after Stop and after a reload. The answer is asked for again by the id of the message and takes the place of the part that was received before; the message of the user is not stored twice |
+| Reload | the finished history is back; the part of an answer that was stopped or has failed is not |
+| Reset | a running answer is cancelled, the history is emptied and the text being typed is cleared; what was shown of a copy goes |
 | Second message while one is answered | not possible: one answer at a time |
-| The chat panel is closed, or the width crosses 1024 px | nothing is lost: the history, the text being typed and an answer that is running stay as they were |
+| The chat of the demo is opened | the answer that offers a joke and two topics stands there as the first message, before anything is asked |
+| A phrase of a demo answer is pressed | the phrase is put into the message field, which gets the focus; nothing is sent |
+| "Copy response" is pressed | the whole text of the answer is put on the clipboard, plain and with its line breaks; for two seconds the button shows a tick and is named "Copied", and that is announced. When the browser refuses, the button stays as it was, and under its line the message "Couldn't copy. Try again." stands until a copy works |
+| The chat panel is closed, or the width crosses 1024 px | nothing is lost: the history, the text being typed and an answer that is running stay as they were. An answer that ends while the panel is closed is not announced and puts no mark on "Open chat": it is there when the panel is opened |
 
 ## Decisions
 
@@ -298,7 +327,7 @@ the order and the content of the events.
 | The mock logic is plain functions, used by the app and by the tests | the tests and the demo cannot drift apart |
 | The contract test reads the spec itself and checks with Ajv, in strict mode: the real requests and answers of the mock, and the answer stream as it is sent | a second reading of the spec that does not go through the generator; a mock that drifts from the spec fails the test |
 | The mock checks its requests by hand, a few fields each; the contract test compares these checks with the schemas of the spec | no schema library runs in the browser for two small request bodies, and the checks still cannot drift from the spec unseen |
-| The mock can make the next chat answer fail, as it can the next save. No demo control shows it; the tests use it | the error event of the answer stream can be tested through the real mock |
+| The mock can make the next chat answer fail, as it can the next save, and the demo controls have a switch for each | the error event of the answer stream is tested through the real mock, and a visitor can see an answer that fails and its "Try again" |
 | Better Auth without a database, set up as "Sign-in" describes | it meets what this plan asks of sign-in with its own settings, and no database is needed for this |
 | A demo-user entry beside the Microsoft sign-in | some organisations do not let their people sign in to unknown apps; a visitor must always get in |
 | Libraries that shape the architecture sit behind one module of ours: sign-in, the API client together with its reader of the answer stream, the demo data storage. Radix is used through our own interface components. The queries and the mutations of TanStack Query are in the hooks of a feature; a component may manage the cache through `useQueryClient` itself. React and Tailwind are used directly | replacing one of them changes one module, and nothing is wrapped for the sake of wrapping |
@@ -346,8 +375,8 @@ steps in the README, when it had its header and its layout and no review
 points yet; the README names what that check did not show.
 
 Stage 1.8, the trial deploy, is put off: there is no account at a host yet.
-The owner decides when it is taken up again. Stage 2 is built meanwhile, and
-stage 1 stays open until that deploy runs. The risks of a public deploy were
+The owner decides when it is taken up again. Stage 2 is done and stage 3 is
+built meanwhile, and stage 1 stays open until that deploy runs. The risks of a public deploy were
 looked into before stage 2, with nothing deployed, by reading the code of
 the sign-in library and the documents of hosts: nothing in the code stands
 in the way. A session, and a sign-in that is under way, live in encrypted
@@ -363,12 +392,12 @@ The two end-to-end flows, each with the axe check on its page:
 | Flow | Steps |
 |---|---|
 | Review | sign in as the demo user -> accept -> reject -> a save that fails -> Retry -> Undo -> Reset |
-| Chat | send -> streamed answer -> Stop -> send again -> reload -> the history is there -> sign out |
+| Chat | the first message and a phrase picked from it -> send -> streamed answer -> Stop -> send again -> an answer that fails -> Try again -> a copy that is refused -> reload -> the history is there -> Reset -> on a narrow screen, the panel closed while an answer comes -> sign out |
 
 ## Stage 2: the tasks
 
-Stage 2 is built, in the branch `feature/2-review-points`: its five tasks
-are done. It waits for the review of the owner and for its pull request.
+Stage 2 is done: its five tasks are in `main`. What was decided for them
+still holds, and a later change is checked against it.
 
 | Task | State |
 |---|---|
@@ -519,7 +548,7 @@ Done when:
   set, and no answer that comes late brings the old data back;
 - a reset also clears what the page holds about the old data: the messages
   of saves that failed, with their "Try again", and a note that is being
-  written. The filter and the two switches stay as they are;
+  written. The filter and the switches stay as they are;
 - a save that is started while a reset is still running keeps its state,
   its failure and its place in the count, takes no second press, and does
   not bring back what the reset removed;
@@ -544,7 +573,7 @@ that a reset of the demo did it.
 The chat of stage 3 takes the same sign.
 
 Tests: component tests with the real mock, one for each line above; tests of
-the mock for the state of its two switches; a test of who answers, for the
+the mock for the state of its switches; a test of who answers, for the
 page with no controls.
 
 ### 2.5 Putting it together
@@ -572,3 +601,378 @@ Done when:
 The full run of every check is made once, when the stage is finished, by
 `/project-verify`. Task 2.5 runs the end-to-end tests and the build and does
 not repeat that run. There is no round of planted defects in this stage.
+
+## Stage 3: the tasks
+
+Stage 3 is built in the branch `feature/3-chat`, in the tasks below, one
+after another.
+
+| Task | State |
+|---|---|
+| 3.1 The history and the frame of the chat | done |
+| 3.2 Sending a message and the streamed answer | done |
+| 3.3 Stop, failures and "Try again" | done |
+| 3.4 The demo controls | done |
+| 3.4.1 Phrases to pick in the demo answers, and the jokes | done |
+| 3.4.2 Copying an answer | done |
+| 3.5 Putting it together, and the accessibility check | done |
+
+The look of the chat is described under "Look".
+
+Decided for the whole stage:
+
+- A message has the type of the generated client. The feature has no models
+  of its own.
+- The state of the chat is kept by `ChatSession`, a provider of
+  `features/chat` that the page puts around both places of the chat: the
+  text being typed, the request that is running, and what the page knows of
+  an answer that was stopped or has failed. `Chat` only shows it, and
+  `CaseWorkspace` holds none of it.
+- The chat fills the body of its pane and lays it out itself: the list of
+  messages scrolls, and the message field stays under it. The body of the
+  pane, in the column and in the panel, scrolls only when the window is
+  too low for both.
+- The message field takes its height from its text by CSS alone
+  (`field-sizing: content`), between one line and about six. No script
+  measures it, so a text that is put back into the field has its height
+  at once.
+- The history is a query, and the provider reads it. So it is asked for
+  also while the chat panel is closed, and a reset asks for it again with
+  the rest.
+- An exchange is a question with what is known of its answer. The list on
+  the screen is the history of the API with the exchanges of this page laid
+  over it, matched by the id of the question. Nothing is written into the
+  cached history by hand.
+- The exchanges of the page keep their order and fill in only what the
+  history does not hold yet. When an exchange ends the history is asked for
+  again, and what the history holds is shown from the history. An exchange
+  that the history has held and no longer holds is dropped. The part of an
+  answer that was stopped or has failed stays, because the API never has
+  it.
+- The answer to a request for the history that was sent before a message
+  cannot take that message from the screen.
+- The answer stream is read by a plain function with an `AbortController`
+  of its own, not by a mutation: the text that grows and Stop would stand
+  beside a mutation as a second state of one exchange.
+- Every request for an answer has a mark of its own. An event changes the
+  page only while its request is the current one of its question: after
+  Stop, after "Try again", after a reset and after the end of the session
+  an event of the earlier stream changes nothing.
+- "Try again" always asks for the answer by the id of the question, with
+  `requestChatAnswer`. The question is sent again, with the same id, only
+  when the API answers 404 with the code `message-not-found`. On 409 with
+  `answer-exists` the answer is read from the history; when the history
+  cannot be read, "Try again" stays. "Stop" ends the wait for that
+  history and not the request for it, which other parts of the page share.
+- Only 200 is a success. A request that was cancelled by a reset or by the
+  end of the session is not a failure, and no error is shown.
+- A reset starts the chat again where it stands, on the sign of
+  `lib/api/data-epoch`. Nothing around the chat is made anew, so the review
+  points keep their filter. From that moment the chat shows nothing of the
+  history it holds, which is of the data that was replaced, and asks for
+  the history again itself.
+- The button of a retry reads "Try again", as everywhere in the app.
+- A prepared answer of the demo can name phrases of its text that the
+  user picks as the next message. The chat has a place for that and knows
+  nothing of the demo: for the text of a whole answer it asks which
+  phrases can be picked, and with nobody to ask the answer is none. In
+  the same way it can be told the speakers of an answer that is a
+  dialogue, and given a first message to open with. All of it is given to
+  it in `ApiProvider`, the place that chooses the mock. With
+  `API_BASE_URL` set nothing is given, so no text of a real API becomes a
+  control and a chat with no messages says so. No markup is read out of a
+  message.
+- The jokes are answers of the mock like the others, through the same
+  request and the same stream. Which joke is next is counted from the
+  jokes that are stored, and the mock keeps no count beside the data.
+- No new dependency. The chat is built from the parts that are there: the
+  `SidePanel`, the `Button`, the `ErrorMessage`, `useFocusAfterRetry` and
+  the test kits of the mock.
+- Left out: the time of a message; Markdown in an answer; editing and
+  deleting a message; a block of suggested questions apart from the
+  messages; a mark on "Open chat" for an
+  answer that ended while the panel was closed; the text being typed kept
+  across a reload; "Try again" for a question that is not the last; a
+  round of planted defects.
+
+### 3.1 The history and the frame of the chat
+
+`features/chat` asks for `GET /cases/{caseId}/chat/messages` through
+`useApiClient()` and TanStack Query, and shows the messages in a list that
+scrolls by itself. The message field stands under the list, in its place
+and with its look. It takes text and sends nothing yet: "Send" is inactive
+until 3.2.
+
+Done when:
+
+- the messages are shown in the order of the API; who wrote a message is
+  said in words, not by a colour or by its side alone; the line breaks of
+  a message are kept;
+- loading, a failure with "Try again", a history with no messages and a
+  case the API does not have each have a state of their own; an answer
+  with the success status and no list in it is a failure;
+- the request is cancelled when the page is left; a failure is shown at
+  once and is not asked again by itself;
+- "Try again" keeps the focus while it asks; when its answer comes the
+  focus goes to the list of messages, or to the words that stand in its
+  place, unless the user has moved it;
+- a request the page repeats by itself keeps the history on the screen,
+  also when it fails, and moves no focus;
+- a reload shows the history again;
+- the chat opens at the end of the history, and the list can be scrolled
+  with the keyboard;
+- from 1024 px the list scrolls inside the chat column, and below that
+  inside the chat panel; nothing scrolls sideways from 320 px to 1440 px,
+  also with the text at twice its size;
+- at 1366 x 768 the list scrolls and the message field stays in view; at
+  320 px with the text at twice its size the list and the field can both
+  be reached;
+- the layout test no longer looks for the sentence of the placeholder.
+
+Tests: component tests with the real mock, and with a small transport for
+what the mock never answers.
+
+### 3.2 Sending a message and the streamed answer
+
+The message field sends its message. Needs 3.1.
+
+Done when:
+
+- Enter and "Send" send the message, Shift+Enter starts a new line, and
+  Enter does not send while a word is being composed with an input method;
+- a message of spaces only is not sent; a message is sent without the
+  spaces around it; it cannot be longer than 2000 characters, counted as
+  the API counts them;
+- the message field is one line high while it is empty; it grows with its
+  text, by a new line and by a line that wraps, up to about six lines,
+  and a longer text scrolls inside it; it gets lower again when text is
+  taken away;
+- the field is one line high again after a message is sent; a text that
+  is put back into it - the panel opened again, the width taken across
+  1024 px - gives it the height of that text;
+- the list of messages takes the room the field leaves, and a list that
+  is at its end stays there while the field grows;
+- the field behaves the same in the column and in the panel;
+- the message of the user is on the screen at once and the field is empty;
+  the id of the message is a UUID that the page makes;
+- the answer grows as the pieces arrive; "Send" turns into "Stop" in the
+  same button, which keeps the focus;
+- while an answer is running no second message is sent, and the next one
+  can be typed;
+- when `done` comes the answer is a message of the list, and it is
+  announced once, in full, not piece by piece;
+- the history is asked for again when the answer is complete, and an
+  exchange that the history holds is shown from the history, once;
+- the answer to a request for the history that was sent before or during
+  an answer neither takes the question and the answer from the screen nor
+  shows them twice;
+- the list follows the answer only while the user is at its end; it goes
+  to the end when the user sends a message; otherwise nothing scrolls;
+- the panel closed and opened again, and the width taken across 1024 px
+  both ways: the history, the text being typed and the running answer
+  stay, the answer goes on and ends, and no request is sent a second time;
+- an answer that ends takes the focus from no control.
+
+Tests: component tests with the real mock and the timers of the test tool.
+The tests of what is kept sit in `app/cases`, with the real
+`CaseWorkspace`. The height of the field is checked in the three browsers
+by the layout check: jsdom lays nothing out.
+
+### 3.3 Stop, failures and "Try again"
+
+Needs 3.2.
+
+Done when:
+
+- "Stop" cancels the request; the part already received stays and is
+  marked "Stopped" in words; nothing changes after it, and a new message
+  can be sent at once; that the answer was stopped is announced as a
+  status;
+- "Stop" before the API has answered leaves the question on the screen,
+  marked as stopped; the mock has not stored it, so a reload does not
+  bring it back;
+- an `error` event, a stream that ends without `done`, any status but 200
+  and a request that got no answer are a failure: the part already
+  received stays, and the failure is an alert with "Try again";
+- "Try again" stands under the last question when it has no answer and no
+  answer is running - after a failure, after "Stop" and after a reload -
+  and under no other question; after a reload the words beside it say
+  that the question has no answer yet;
+- "Try again" asks for the answer by the id of the question; the new
+  answer takes the place of the part that was received before and is not
+  joined to it;
+- the question is sent again, with the same id, only after a 404 with
+  `message-not-found`; no other answer makes the page send it again, and
+  it is never stored twice;
+- after a 409 with `answer-exists` the answer is read from the history;
+  when the history cannot be read, the failure stays with "Try again";
+- "Stop" while that history is read lets go at once: a new message can be
+  sent before the history has come, and the history that comes late
+  changes nothing of the new question;
+- after "Stop" and after "Try again" an event of the earlier stream
+  changes nothing;
+- a request that was cancelled by a reset or by the end of the session
+  shows no error;
+- after "Try again" the focus is in the message field; nothing that ends
+  later takes the focus from where the user has moved it;
+- the marks and the part of an answer stay when the panel is closed and
+  when the width crosses 1024 px; a reload does not bring them back.
+
+Tests: component tests with the real mock, and a small transport for the
+statuses, the lost connection and the three ways of "Try again".
+
+### 3.4 The demo controls
+
+The panel gets a third switch, "Fail next answer". Needs 3.3.
+
+Done when:
+
+- a reset cancels an answer that is running, with no error; from the
+  moment it is sent the chat shows no message of before it, the marks of
+  answers that were stopped or have failed are gone, the text being typed
+  is cleared, and the message field is one line high again;
+- a reset that could not be done shows the messages that are still there,
+  when the history that the chat asked for comes;
+- no message of before the reset comes back: not by an answer for the
+  history that comes late, and not by an event of a stream that the reset
+  cut;
+- an exchange that is started while a reset is still running is of the
+  new data: it keeps its question, its answer and its state when the
+  reset ends;
+- a reset that could not ask for the history again counts as a reset that
+  did not work;
+- "Slow requests" slows the pieces of an answer as well;
+- "Fail next answer" makes the next chat answer fail after its first
+  piece, once; the switch shows what the mock does at that moment, turns
+  itself off when that has happened, and can be switched off before;
+- a failed answer does not use up a failed save, nor a failed save a
+  failed answer.
+
+Tests: tests of the mock for the state of its three switches; the panel in
+`features/demo-controls`; the chat with the controls in `app/cases`.
+
+### 3.4.1 Phrases to pick in the demo answers, and the jokes
+
+A question the demo has no answer for is answered with "I'm running in
+demo mode, but we can still have some fun! Ask me for a joke, or let's get
+down to business and talk about motor vehicle expenses or the loan to a
+director." Needs 3.4.
+
+Done when:
+
+- in that answer "joke", "motor vehicle expenses" and "the loan to a
+  director" are controls inside the text, with the look of a label: a
+  frame and a colour of their own, no line under them, and a visible
+  focus;
+- a press puts the phrase into the message field, in place of what was
+  typed there, and the focus into the field; the text can be changed, and
+  nothing is sent until Enter or "Send";
+- the phrases work with the keyboard;
+- only a whole answer of the demo has such phrases: not an answer that is
+  running, was stopped or has failed, not a message of the user, and with
+  `API_BASE_URL` set no text at all;
+- a question with "joke" in it, in any letters, as in "Tell me a joke", is
+  answered with the first of three jokes, the next one with the second,
+  then the third; after that the answer says that there are no more and
+  names the two topics, which can be picked there as well;
+- a joke comes through the same request and the same stream as every
+  answer;
+- a joke is a short dialogue. After its first line stands an empty line,
+  and what a speaker says begins with the name of the speaker and a
+  colon. The chat shows the names in bold and the words in one column
+  beside them, also while the joke is still coming. The text of the
+  message is as the API sent it, and with `API_BASE_URL` set it is shown
+  as plain text;
+- the next joke is the one after the jokes that are stored: an answer
+  that was stopped or has failed uses up none, "Try again" tells the same
+  joke and stores no second question, a reload goes on where the chat
+  was, and a reset starts with the first joke again;
+- in the demo the chat opens with that answer as its first message,
+  before anything is asked. It stands above the history, also after
+  messages were sent, after a reload and after a reset. It is no message
+  of the API: it is not stored, not sent, and not counted as an answer;
+- the answers about the review points are as they were.
+
+Tests: tests of the mock for the order of the jokes and for their
+speakers; component tests of the phrases and of a dialogue with a stand-in
+for the answers that have them, and of the
+jokes with the real mock; one test of the page with the mock and one with
+the address of an API.
+
+### 3.4.2 Copying an answer
+
+Needs 3.3.
+
+Done when:
+
+- every message of the assistant that has text and is not being written
+  has a small button with a copy picture at its top right corner, and it
+  is always visible. A message of the user has none, and neither has an
+  answer while it comes or one with no text;
+- an answer that was stopped or has failed has the button, and it copies
+  the part that came;
+- a press puts the whole text of the answer on the clipboard through the
+  Clipboard API of the browser: plain text with its line breaks, without
+  markup, without the name of the author and without the notes under the
+  answer;
+- after a copy the picture is a tick for two seconds, and the name and
+  the tooltip of the button are "Copied" in place of "Copy response". The
+  tooltip is the one of the browser;
+- when the browser refuses the copy, nothing says that it worked: the
+  button stays as it was, and a press tries again. Under the line of the
+  button stands the message "Couldn't copy. Try again.", in the look of
+  the other errors. It stays until a copy works, it stands under the
+  answer whose copy failed last, and it goes when its answer is asked for
+  again;
+- the result is announced to assistive technology, also when it is the
+  same as the one before: a copy in the status line of the chat, a
+  refusal by its message, which is an alert;
+- the button is reached and pressed with the keyboard, and the focus
+  stays on it;
+- a reset of the demo takes away what a message shows of a copy: the
+  tick, the message of a refusal and what was said of it, also on the
+  first message of the demo, which stays. A copy that ends after the
+  reset shows nothing;
+- the button never lies over the text, also at 320 px and with the text
+  at 200%.
+
+Tests: component tests of where the button is and is not, of what is
+copied, of a copy and of a refusal, of the two seconds, of the
+announcement and of the keyboard. The place of the button at 320 px and
+at 200% is looked at in the three browsers.
+
+### 3.5 Putting it together
+
+Needs 3.1 to 3.4.2.
+
+Done when:
+
+- the Chat flow of this plan runs in three browsers, inside the one test
+  that signs in, with the keyboard; "Stop" is pressed with "Slow requests"
+  on;
+- the flow starts at the first message of the demo and at a phrase picked
+  from it, which is not sent by the pick. A reset in it leaves only that
+  message. It ends with the sign-out, which removes the chat with the
+  rest of the demo data;
+- the flow follows the focus: where it is after each step, and that it
+  can be seen;
+- the flow reads what is said to assistive technology: a whole answer
+  once, a stop, an answer that failed and a copy that was refused each by
+  one message, and nothing twice;
+- axe finds nothing on the chat with its first message only, with a
+  history, with an answer that was stopped, with an answer that failed,
+  with a copy that was refused, and in the chat panel at 320 px;
+- on a narrow screen the panel is closed while an answer is running, and
+  the answer is there when the panel is opened again;
+- nothing scrolls sideways from 320 px to 1440 px and with the text at
+  twice its size, with the real chat: a long question, a joke, phrases
+  inside a text, the copy button and the message of a refused copy. In a
+  low window the message field and its button can still be reached;
+- a reload in the flow keeps the history;
+- `README.md` and `docs/DEPENDENCIES.md` say what the stage built, how it
+  was tested and what was not checked, and "Look" describes the chat;
+- the app builds with no settings in a clean copy of the repository.
+
+The full run of every check is made once, when the stage is finished, by
+`/project-verify`. Task 3.5 runs the end-to-end tests and the build and does
+not repeat that run.

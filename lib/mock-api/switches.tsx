@@ -17,7 +17,11 @@ export type MockSource = {
   open: () => MockApi;
 };
 
-const OFF: MockSwitches = { slow: false, failsNextSave: false };
+const OFF: MockSwitches = {
+  slow: false,
+  failsNextSave: false,
+  failsNextAnswer: false,
+};
 
 const Source = createContext<MockSource | null>(null);
 
@@ -64,6 +68,9 @@ export function useMockSwitches() {
     },
     failNextSave: (fails: boolean) => {
       source.open().failNextSave(fails);
+    },
+    failNextAnswer: (fails: boolean) => {
+      source.open().failNextAnswer(fails);
     },
   };
 }

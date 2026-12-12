@@ -1,9 +1,41 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { type Axe, sidewaysScroll } from "./case-page";
+import {
+  type Axe,
+  type StoredMessage,
+  sidewaysScroll,
+  storeChat,
+} from "./case-page";
 
-const WIDTHS = [1440, 1280, 1024, 960, 768, 390, 320];
-const TWO_COLUMNS_FROM = 1024;
+export const WIDTHS = [1440, 1280, 1024, 960, 768, 390, 320];
+export const TWO_COLUMNS_FROM = 1024;
 const HEIGHT = 768;
+const FIELD = { name: "Message" };
+// The chat of the demo has a first message of its own above the history.
+const HISTORY = 24;
+
+function longHistory(): StoredMessage[] {
+  const id = (index: number) =>
+    `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`;
+  return Array.from({ length: HISTORY }, (_, index): StoredMessage => {
+    const createdAt = new Date(
+      Date.UTC(2025, 7, 14, 3, 0, index),
+    ).toISOString();
+    return index % 2 === 0
+      ? {
+          id: id(index),
+          role: "user",
+          text: `Question ${String(index / 2 + 1)}\nin two lines`,
+          createdAt,
+        }
+      : {
+          id: id(index),
+          role: "assistant",
+          text: "Motor vehicle expenses are $18,450.00 this year against $12,470.00 last year, which is 48% more.",
+          createdAt,
+          inReplyTo: id(index - 1),
+        };
+  });
+}
 
 function bodyOf(region: Locator): Locator {
   return region.locator("> div").nth(1);
@@ -27,6 +59,65 @@ async function scrollOf(body: Locator) {
   }));
 }
 
+async function heightOf(part: Locator): Promise<number> {
+  return (await part.boundingBox())?.height ?? 0;
+}
+
+function lines(count: number): string {
+  return Array.from(
+    { length: count },
+    (_, index) => `Line ${String(index + 1)}`,
+  ).join("\n");
+}
+
+// Leaves the field empty. Gives the height of one line of the field, and how
+// much a further line adds.
+async function growsWithItsText(
+  page: Page,
+  field: Locator,
+  messages: Locator,
+): Promise<{ oneLine: number; line: number }> {
+  const line = await field.evaluate((element) =>
+    Number.parseFloat(getComputedStyle(element).lineHeight),
+  );
+  const toTheEnd = () =>
+    messages.evaluate(
+      (list) => list.scrollHeight - list.clientHeight - list.scrollTop,
+    );
+  await messages.evaluate((list) => {
+    list.scrollTop = list.scrollHeight;
+  });
+  await field.fill("");
+  const oneLine = await heightOf(field);
+  const listAtFirst = await heightOf(messages);
+
+  await field.focus();
+  await page.keyboard.type("One");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("Two");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("Three");
+  expect(await heightOf(field)).toBeCloseTo(oneLine + 2 * line, 0);
+  expect(await heightOf(messages)).toBeCloseTo(listAtFirst - 2 * line, 0);
+  await expect.poll(toTheEnd).toBeLessThanOrEqual(1);
+
+  await field.fill("A line that is too long for the field. ".repeat(4));
+  expect(await heightOf(field)).toBeGreaterThanOrEqual(oneLine + line - 0.5);
+
+  await field.fill(lines(10));
+  expect(await heightOf(field)).toBeCloseTo(oneLine + 5 * line, 0);
+  expect((await scrollOf(field)).canScroll).toBe(true);
+
+  await field.fill(lines(2));
+  expect(await heightOf(field)).toBeCloseTo(oneLine + line, 0);
+  expect((await scrollOf(field)).canScroll).toBe(false);
+  await field.fill("");
+  expect(await heightOf(field)).toBeCloseTo(oneLine, 0);
+  expect(await heightOf(messages)).toBeCloseTo(listAtFirst, 0);
+
+  return { oneLine, line };
+}
+
 export async function checkCaseLayout(page: Page, axe: Axe): Promise<void> {
   const header = page.getByRole("banner");
   const reviewPoints = page.getByRole("region", { name: "Review points" });
@@ -34,6 +125,8 @@ export async function checkCaseLayout(page: Page, axe: Axe): Promise<void> {
   const openChat = page.getByRole("button", { name: "Open chat" });
   const panel = page.getByRole("dialog", { name: "Chat" });
   const close = panel.getByRole("button", { name: "Close" });
+  const messages = page.getByRole("list", { name: "Messages" });
+  const field = page.getByRole("textbox", FIELD);
 
   for (const width of WIDTHS) {
     await test.step(`the layout at ${String(width)} px`, async () => {
@@ -80,8 +173,13 @@ export async function checkCaseLayout(page: Page, axe: Axe): Promise<void> {
 
   await test.step("two columns that scroll each by itself, under a header that stays", async () => {
     await page.setViewportSize({ width: 1366, height: HEIGHT });
+    await storeChat(page, longHistory());
+    await expect(messages.getByRole("listitem")).toHaveCount(HISTORY + 1);
     await fill(bodyOf(reviewPoints));
-    await fill(bodyOf(chat));
+    const atFirst = await messages.evaluate((list) => ({
+      top: list.scrollTop,
+      end: list.scrollHeight - list.clientHeight,
+    }));
 
     await bodyOf(reviewPoints).evaluate((element) => {
       element.scrollTop = 500;
@@ -90,13 +188,17 @@ export async function checkCaseLayout(page: Page, axe: Axe): Promise<void> {
       top: 500,
       canScroll: true,
     });
-    expect(await scrollOf(bodyOf(chat))).toEqual({ top: 0, canScroll: true });
+    expect(atFirst.end).toBeGreaterThan(0);
+    expect(Math.abs(atFirst.top - atFirst.end)).toBeLessThanOrEqual(1);
+    expect((await scrollOf(messages)).top).toBe(atFirst.top);
 
-    await bodyOf(chat).evaluate((element) => {
-      element.scrollTop = 200;
+    await messages.evaluate((list) => {
+      list.scrollTop = 200;
     });
     expect((await scrollOf(bodyOf(reviewPoints))).top).toBe(500);
-    expect((await scrollOf(bodyOf(chat))).top).toBe(200);
+    expect((await scrollOf(messages)).top).toBe(200);
+    expect(await scrollOf(bodyOf(chat))).toEqual({ top: 0, canScroll: false });
+    await expect(field).toBeInViewport();
 
     const pageScroll = await page.evaluate(() => ({
       top: window.scrollY,
@@ -135,10 +237,20 @@ export async function checkCaseLayout(page: Page, axe: Axe): Promise<void> {
     await page.keyboard.press("Enter");
 
     await expect(panel).toBeVisible();
-    await expect(panel.getByText("The chat is not built yet.")).toBeVisible();
+    await expect(messages.getByRole("listitem")).toHaveCount(HISTORY + 1);
     await expect(close).toBeFocused();
     expect((await panel.boundingBox())?.width).toBe(320);
     expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
+    expect((await scrollOf(messages)).canScroll).toBe(true);
+    await expect(field).toBeInViewport();
+    expect(
+      await messages
+        .getByRole("listitem")
+        .nth(1)
+        .locator("p")
+        .last()
+        .evaluate((bubble) => (bubble as HTMLElement).innerText),
+    ).toBe("Question 1\nin two lines");
     expect(await axe(page, "axe-case-chat-panel")).toEqual([]);
 
     await page.keyboard.press("Tab");
@@ -182,7 +294,7 @@ export async function checkCaseLayout(page: Page, axe: Axe): Promise<void> {
 
     await expect(panel).toBeHidden();
     await expect(chat).toBeVisible();
-    await expect(page.getByText("The chat is not built yet.")).toHaveCount(1);
+    await expect(field).toHaveCount(1);
     const left = await page.evaluate(() => ({
       panels: document.querySelectorAll("[role=dialog]").length,
       // Not a picture: the one beside a text that says the same is hidden
@@ -236,7 +348,7 @@ export async function checkCaseLayout(page: Page, axe: Axe): Promise<void> {
     await expect(openChat).toBeVisible();
     await expect(panel).toBeHidden();
     await expect(chat).toBeHidden();
-    await expect(page.getByText("The chat is not built yet.")).toHaveCount(0);
+    await expect(field).toHaveCount(0);
     expect(
       await page.evaluate(() =>
         document.body.hasAttribute("data-scroll-locked"),
@@ -245,6 +357,35 @@ export async function checkCaseLayout(page: Page, axe: Axe): Promise<void> {
 
     await page.setViewportSize({ width: 1280, height: HEIGHT });
     await expect(chat).toBeVisible();
+  });
+
+  await test.step("the message field grows with its text in the column", async () => {
+    await growsWithItsText(page, field, messages);
+  });
+
+  await test.step("the message field grows with its text in the panel, keeps the height of a text that is put back, and is one line again after a message is sent", async () => {
+    await page.setViewportSize({ width: 390, height: HEIGHT });
+    await openChat.click();
+    await expect(panel).toBeVisible();
+    const { oneLine, line } = await growsWithItsText(page, field, messages);
+
+    await field.fill("One\nTwo\nThree");
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await openChat.click();
+    await expect(field).toHaveValue("One\nTwo\nThree");
+    expect(await heightOf(field)).toBeCloseTo(oneLine + 2 * line, 0);
+
+    await field.focus();
+    await page.keyboard.press("Enter");
+    await expect(field).toHaveValue("");
+    expect(await heightOf(field)).toBeCloseTo(oneLine, 0);
+    await expect(messages.getByRole("listitem")).toHaveCount(HISTORY + 3);
+    await expect(panel.getByText("Answering...")).toHaveCount(0);
+
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await page.setViewportSize({ width: 1280, height: HEIGHT });
   });
 
   await test.step("text at twice its size", async () => {
@@ -262,13 +403,27 @@ export async function checkCaseLayout(page: Page, axe: Axe): Promise<void> {
       if (width >= TWO_COLUMNS_FROM) {
         expect((await reviewPoints.boundingBox())?.height).toBeGreaterThan(100);
         expect((await chat.boundingBox())?.height).toBeGreaterThan(100);
+      } else {
+        await openChat.click();
+        await expect(panel).toBeVisible();
       }
+      await messages.scrollIntoViewIfNeeded();
+      await expect(messages).toBeInViewport();
+      await field.scrollIntoViewIfNeeded();
+      await expect(field).toBeInViewport();
+      expect(
+        await sidewaysScroll(page),
+        `sideways scroll with the chat at ${String(width)} px`,
+      ).toBeLessThanOrEqual(0);
     }
 
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
     await page.evaluate(() => {
       document.documentElement.style.fontSize = "";
     });
   });
 
+  await storeChat(page, []);
   await page.setViewportSize({ width: 1280, height: 720 });
 }

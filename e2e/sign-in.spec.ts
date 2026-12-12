@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
+import { checkCaseChat } from "./case-chat";
 import { checkCaseLayout } from "./case-layout";
+import { chatStored } from "./case-page";
 import { checkCaseReview } from "./case-review";
 import { checkCaseSession } from "./case-session";
 
@@ -71,7 +73,7 @@ test("the demo user signs in, sees the case page, signs out and is refused again
   baseURL,
 }, testInfo) => {
   // One sign-in has to serve every check of the case page.
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const errors = collectErrors(page);
   const axe = (shown: Page, name: string) =>
     axeViolations(shown, testInfo, name);
@@ -100,12 +102,14 @@ test("the demo user signs in, sees the case page, signs out and is refused again
   await checkCaseReview(page, axe);
   await checkCaseLayout(page, axe);
   await checkCaseSession(page, browser, baseURL, axe);
+  await checkCaseChat(page, axe);
 
   const unknownCase = await page.request.get("/cases/no-such-case");
   expect(unknownCase.status()).toBe(404);
 
   await page.goto("/sign-in");
   await expect(page).toHaveURL("/cases/demo");
+  expect(await chatStored(page)).toHaveLength(4);
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL("/sign-in");

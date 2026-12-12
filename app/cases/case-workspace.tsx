@@ -1,7 +1,12 @@
 "use client";
 
 import { type ReactNode, useState, useSyncExternalStore } from "react";
-import { PANE, PANE_BODY, PANE_HEADER, PANE_TITLE } from "@/components/ui/pane";
+import {
+  PANE,
+  PANE_BODY_FILLED,
+  PANE_HEADER,
+  PANE_TITLE,
+} from "@/components/ui/pane";
 import { PaneHeaderPlace } from "@/components/ui/pane-header";
 import {
   SidePanel,
@@ -57,7 +62,7 @@ function Pane({
       </div>
       {/* Without `relative`, screen-reader-only text makes the page scroll. */}
       <div
-        className={`${white ? PANE_BODY : "flex min-h-0 flex-1 flex-col pt-4 lg:pr-3"} relative lg:overflow-y-auto`}
+        className={`${white ? PANE_BODY_FILLED : "flex min-h-0 flex-1 flex-col pt-4 lg:pr-3"} relative lg:overflow-y-auto`}
       >
         <PaneHeaderPlace place={headerPlace}>{children}</PaneHeaderPlace>
       </div>
@@ -109,7 +114,9 @@ export function CaseWorkspace({
         ) : null}
       </main>
       {hasTwoColumns ? null : (
-        <SidePanelContent title="Chat">{chat}</SidePanelContent>
+        <SidePanelContent title="Chat" filled>
+          {chat}
+        </SidePanelContent>
       )}
     </SidePanel>
   );

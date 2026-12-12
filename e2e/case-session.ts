@@ -24,6 +24,7 @@ async function openCase(context: BrowserContext): Promise<Page> {
 async function decide(page: Page, pointId: string): Promise<void> {
   const index = Number(pointId.replace("rp-", "")) - 1;
   await page
+    .getByRole("region", { name: "Review points" })
     .getByRole("listitem")
     .nth(index)
     .getByRole("button", { name: "Accept" })

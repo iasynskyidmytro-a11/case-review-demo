@@ -6,3 +6,5 @@ export const PANE_HEADER =
 export const PANE_TITLE = "text-xl font-semibold tracking-tight text-ink";
 
 export const PANE_BODY = "min-h-0 flex-1 px-5 py-4";
+
+export const PANE_BODY_FILLED = "flex min-h-0 flex-1 flex-col";

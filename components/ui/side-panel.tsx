@@ -11,7 +11,13 @@ import {
 } from "@radix-ui/react-dialog";
 import type { ComponentProps, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { PANE, PANE_BODY, PANE_HEADER, PANE_TITLE } from "@/components/ui/pane";
+import {
+  PANE,
+  PANE_BODY,
+  PANE_BODY_FILLED,
+  PANE_HEADER,
+  PANE_TITLE,
+} from "@/components/ui/pane";
 
 export function SidePanel({
   open,
@@ -41,9 +47,11 @@ export function SidePanelTrigger(props: ComponentProps<typeof Button>) {
 
 export function SidePanelContent({
   title,
+  filled = false,
   children,
 }: {
   title: string;
+  filled?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -58,7 +66,11 @@ export function SidePanelContent({
             <Button variant="secondary">Close</Button>
           </Close>
         </div>
-        <div className={`${PANE_BODY} overflow-y-auto`}>{children}</div>
+        <div
+          className={`${filled ? PANE_BODY_FILLED : PANE_BODY} overflow-y-auto`}
+        >
+          {children}
+        </div>
       </Content>
     </Portal>
   );

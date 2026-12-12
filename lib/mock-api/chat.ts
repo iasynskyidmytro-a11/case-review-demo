@@ -3,7 +3,12 @@ import type {
   ChatMessageInput,
   ChatStreamEvent,
 } from "@/lib/api/client";
-import { CHAT_ANSWERS, DEFAULT_CHAT_ANSWER } from "@/lib/demo-data/fixtures";
+import {
+  CHAT_ANSWERS,
+  CHAT_JOKES,
+  DEFAULT_CHAT_ANSWER,
+  NO_MORE_JOKES,
+} from "@/lib/demo-data/fixtures";
 import type { DemoStorage } from "@/lib/demo-data/storage";
 import { problem, problemOf } from "@/lib/mock-api/responses";
 
@@ -17,13 +22,23 @@ export type Chat = {
   storage: DemoStorage;
   // The run of the streamed answer: it ends with the stream, not the response.
   answering: Run | null;
-  failNextAnswer: boolean;
+  // Whether the answer that starts now is the one to fail. Asking takes
+  // the failure.
+  takeFailure: () => boolean;
   pieceMs: () => number;
   isOver: () => boolean;
 };
 
-function answerTo(question: string): string {
+// The next joke is counted from the jokes that are stored: an answer that
+// was stopped or has failed is not stored, so it uses up none.
+function answerTo(question: string, stored: ChatMessage[]): string {
   const asked = question.toLowerCase();
+  if (asked.includes("joke")) {
+    const told = stored.filter(
+      ({ role, text }) => role === "assistant" && CHAT_JOKES.includes(text),
+    ).length;
+    return CHAT_JOKES.at(told) ?? NO_MORE_JOKES;
+  }
   const found = CHAT_ANSWERS.find(({ about }) =>
     about.some((word) => asked.includes(word)),
   );
@@ -39,12 +54,11 @@ function frame(event: ChatStreamEvent): string {
 }
 
 function streamAnswer(chat: Chat, question: ChatMessage, run: Run): Response {
-  const text = answerTo(question.text);
+  const text = answerTo(question.text, chat.storage.read().messages);
   const pieces = piecesOf(text);
-  const fails = chat.failNextAnswer;
+  const fails = chat.takeFailure();
   const interval = chat.pieceMs();
   const encoder = new TextEncoder();
-  chat.failNextAnswer = false;
 
   const body = new ReadableStream<Uint8Array>({
     start(controller) {

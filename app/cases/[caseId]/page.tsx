@@ -5,6 +5,7 @@ import { CaseWorkspace } from "@/app/cases/case-workspace";
 import { Brand } from "@/components/ui/brand";
 import { CaseHeader } from "@/features/case/case-header";
 import { Chat } from "@/features/chat/chat";
+import { ChatSession } from "@/features/chat/chat-session";
 import { DemoControls } from "@/features/demo-controls/demo-controls";
 import { ReviewPoints } from "@/features/review-points/review-points";
 import { ReviewProgress } from "@/features/review-points/review-progress";
@@ -56,10 +57,12 @@ export default async function CasePage({
               </div>
             </div>
           </header>
-          <CaseWorkspace
-            reviewPoints={<ReviewPoints caseId={caseId} />}
-            chat={<Chat />}
-          />
+          <ChatSession caseId={caseId}>
+            <CaseWorkspace
+              reviewPoints={<ReviewPoints caseId={caseId} />}
+              chat={<Chat />}
+            />
+          </ChatSession>
         </div>
       </ApiProvider>
     </>
