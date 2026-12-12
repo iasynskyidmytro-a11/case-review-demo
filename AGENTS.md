@@ -35,11 +35,13 @@ From a stage to `main`:
    it runs the checks that the task touches. Nothing is committed between
    the tasks, so the whole change of the stage is there for the review at
    its end.
-2. When the last task is done, the agent runs the checks listed under
-   "Done means". The owner reads the result and can run the two commands
-   described below. What is found is discussed and fixed. After a small fix
-   only the checks that the fix touches are run again. A full review again
-   is needed only after a substantial change.
+2. When the last task is done, the owner runs the two commands described
+   below: `/project-verify` for the full run of the checks listed under
+   "Done means", then `/project-review` for the review of the whole change.
+   The agent makes no full run of its own beside them. What is found is
+   discussed and fixed. After a small fix only the checks that the fix
+   touches are run again. A full run and a full review are not repeated
+   without need: they are made again only after a substantial change.
 3. When the owner agrees, the change is committed and pushed, and a pull
    request into `main` is opened. Its title has the form
    `feat: <stage number> <action description>`, for example
@@ -76,8 +78,10 @@ substantial change.
    modules, never these libraries and never the generated files. Replacing
    one of them changes that module and its settings, not the screens.
 3. Other libraries are not wrapped for the sake of wrapping. Radix is used
-   through our own components in `components/ui`, TanStack Query through the
-   hooks of a feature. React and Tailwind are used directly.
+   through our own components in `components/ui`. The queries and the
+   mutations of TanStack Query are in the hooks of a feature; a component
+   may call `useQueryClient` itself to manage the cache, and no hook is
+   written only to wrap that call. React and Tailwind are used directly.
 4. The OpenAPI spec is the single source for the API. Generated code, all of
    it - the types, the client and its stream reader - is never edited by
    hand; a change to the API starts in the spec, and the code is generated
@@ -126,6 +130,31 @@ substantial change.
   specific reason beside it. Suppression is allowed only when justified.
 - This holds for every file that has comments: code, tests, configuration
   and the CI workflow.
+
+### Code comments
+
+- Comments are exceptional, not a default part of implementation.
+- Prefer clear naming, expressive code, and straightforward structure over
+  explanatory comments.
+- Do not comment on routine implementation decisions, including layout,
+  spacing, padding, margins, widths, breakpoints, alignment, styling, JSX
+  structure, and ordinary component behaviour.
+- Do not explain what can be understood by reading the surrounding code,
+  even if the comment describes why a particular implementation was chosen.
+- Add comments only when they explain significant, non-obvious constraints,
+  such as architectural decisions, security requirements, concurrency, race
+  conditions, data consistency, external API limitations, or necessary
+  workarounds.
+- Keep necessary comments concise and specific.
+- Do not add comments merely to document implementation choices or
+  demonstrate reasoning.
+- When modifying code, remove redundant or outdated comments in the affected
+  area.
+- Preserve required legal notices, tooling directives, and meaningful public
+  API documentation.
+- Before completing a task, review newly added comments. If removing a
+  comment would not make the code materially harder to understand or safely
+  maintain, remove it.
 
 ## Failure paths
 
