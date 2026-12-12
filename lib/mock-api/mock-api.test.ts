@@ -299,13 +299,17 @@ describe("the demo controls", () => {
     expect(answered).toBe(true);
   });
 
-  it("tell the state of their two switches, say every turn of one once, and take a failure back", async () => {
+  it("tell the state of their three switches, say every turn of one once, and take a failure back", async () => {
     const { api, mock } = openMock();
     const told: string[] = [];
     const say = () => {
-      const { slow, failsNextSave } = mock.switches();
+      const { slow, failsNextSave, failsNextAnswer } = mock.switches();
       told.push(
-        `${slow ? "slow" : "usual"}, ${failsNextSave ? "fails" : "saves"}`,
+        [
+          slow ? "slow" : "usual",
+          failsNextSave ? "fails a save" : "saves",
+          failsNextAnswer ? "fails an answer" : "answers",
+        ].join(", "),
       );
     };
     const stop = mock.onSwitch(say);
@@ -315,6 +319,9 @@ describe("the demo controls", () => {
     mock.setSlow(true);
     mock.failNextSave();
     mock.failNextSave(false);
+    mock.failNextAnswer();
+    mock.failNextAnswer();
+    mock.failNextAnswer(false);
     mock.setSlow(false);
     const save = await settled(
       api.putReviewPointDecision("demo", "rp-1", { outcome: "accepted" }),
@@ -322,15 +329,25 @@ describe("the demo controls", () => {
     stop();
     mock.setSlow(true);
 
-    expect(atTheStart).toEqual({ slow: false, failsNextSave: false });
+    expect(atTheStart).toEqual({
+      slow: false,
+      failsNextSave: false,
+      failsNextAnswer: false,
+    });
     expect(told).toEqual([
-      "slow, saves",
-      "slow, fails",
-      "slow, saves",
-      "usual, saves",
+      "slow, saves, answers",
+      "slow, fails a save, answers",
+      "slow, saves, answers",
+      "slow, saves, fails an answer",
+      "slow, saves, answers",
+      "usual, saves, answers",
     ]);
     expect(save.status).toBe(200);
-    expect(mock.switches()).toEqual({ slow: true, failsNextSave: false });
+    expect(mock.switches()).toEqual({
+      slow: true,
+      failsNextSave: false,
+      failsNextAnswer: false,
+    });
   });
 
   it("turn the failure off by themselves when it has happened, and say so", async () => {
@@ -344,7 +361,11 @@ describe("the demo controls", () => {
       api.putReviewPointDecision("demo", "rp-1", { outcome: "accepted" }),
     );
 
-    expect(waiting).toEqual({ slow: false, failsNextSave: true });
+    expect(waiting).toEqual({
+      slow: false,
+      failsNextSave: true,
+      failsNextAnswer: false,
+    });
     expect(failed.status).toBe(500);
     expect(told).toEqual([true, false]);
     expect(mock.switches()).not.toBe(waiting);
@@ -355,10 +376,101 @@ describe("the demo controls", () => {
     const { api, mock } = openMock();
     mock.setSlow(true);
     mock.failNextSave();
+    mock.failNextAnswer();
 
     await settled(api.resetDemo());
 
-    expect(mock.switches()).toEqual({ slow: true, failsNextSave: true });
+    expect(mock.switches()).toEqual({
+      slow: true,
+      failsNextSave: true,
+      failsNextAnswer: true,
+    });
+  });
+
+  it("turn the failure of the next answer off by themselves when that answer starts, say so, and fail one answer only", async () => {
+    const opened = openMock();
+    const told: boolean[] = [];
+    opened.mock.onSwitch(() =>
+      told.push(opened.mock.switches().failsNextAnswer),
+    );
+    opened.mock.failNextAnswer();
+    const waiting = opened.mock.switches();
+
+    const failed = await ask(opened);
+    const next = await ask(
+      opened,
+      "And the superannuation?",
+      OTHER_QUESTION_ID,
+    );
+
+    expect(waiting).toEqual({
+      slow: false,
+      failsNextSave: false,
+      failsNextAnswer: true,
+    });
+    expect(failed.map((event) => event.type)).toEqual(["delta", "error"]);
+    expect(told).toEqual([true, false]);
+    expect(next.at(-1)?.type).toBe("done");
+  });
+
+  it("keep the two failures apart: a save does not use up the failure of an answer, nor an answer the failure of a save", async () => {
+    const opened = openMock();
+    opened.mock.failNextSave();
+    opened.mock.failNextAnswer();
+
+    const save = await settled(
+      opened.api.putReviewPointDecision("demo", "rp-1", {
+        outcome: "accepted",
+      }),
+    );
+    const afterTheSave = opened.mock.switches();
+    opened.mock.failNextSave();
+    const events = await ask(opened);
+
+    expect(save.status).toBe(500);
+    expect(afterTheSave).toEqual({
+      slow: false,
+      failsNextSave: false,
+      failsNextAnswer: true,
+    });
+    expect(events.at(-1)?.type).toBe("error");
+    expect(opened.mock.switches()).toEqual({
+      slow: false,
+      failsNextSave: true,
+      failsNextAnswer: false,
+    });
+  });
+
+  it("slow down the pieces of an answer as well", async () => {
+    const { api, mock } = openMock();
+    mock.setSlow(true);
+    const pending = api.sendChatMessage("demo", {
+      id: QUESTION_ID,
+      text: "Why is the motor vehicle figure flagged?",
+    });
+    await vi.advanceTimersByTimeAsync(MOCK_TIMING.slowAnswerMs);
+    const sent = await pending;
+    if (sent.status !== 200) throw new Error("A stream was expected.");
+    let pieces = 0;
+    const read = (async () => {
+      for await (const event of sent.stream) {
+        if (event.type === "delta") pieces += 1;
+      }
+    })();
+
+    await vi.advanceTimersByTimeAsync(MOCK_TIMING.slowPieceMs - 1);
+    const beforeItsTime = pieces;
+    await vi.advanceTimersByTimeAsync(1);
+    const atItsTime = pieces;
+    await vi.advanceTimersByTimeAsync(MOCK_TIMING.pieceMs);
+    const afterTheUsualTime = pieces;
+    await settled(read);
+
+    expect({ beforeItsTime, atItsTime, afterTheUsualTime }).toEqual({
+      beforeItsTime: 0,
+      atItsTime: 1,
+      afterTheUsualTime: 1,
+    });
   });
 });
 

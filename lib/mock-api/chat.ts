@@ -17,7 +17,9 @@ export type Chat = {
   storage: DemoStorage;
   // The run of the streamed answer: it ends with the stream, not the response.
   answering: Run | null;
-  failNextAnswer: boolean;
+  // Whether the answer that starts now is the one to fail. Asking takes
+  // the failure.
+  takeFailure: () => boolean;
   pieceMs: () => number;
   isOver: () => boolean;
 };
@@ -41,10 +43,9 @@ function frame(event: ChatStreamEvent): string {
 function streamAnswer(chat: Chat, question: ChatMessage, run: Run): Response {
   const text = answerTo(question.text);
   const pieces = piecesOf(text);
-  const fails = chat.failNextAnswer;
+  const fails = chat.takeFailure();
   const interval = chat.pieceMs();
   const encoder = new TextEncoder();
-  chat.failNextAnswer = false;
 
   const body = new ReadableStream<Uint8Array>({
     start(controller) {

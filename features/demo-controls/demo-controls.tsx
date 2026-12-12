@@ -176,6 +176,14 @@ export function DemoControls() {
               onChange={switches.failNextSave}
             />
           </Part>
+          <Part>
+            <Switch
+              label="Fail next answer"
+              hint="The next chat answer fails once, after its first words. The switch turns itself off when that has happened."
+              on={switches.failsNextAnswer}
+              onChange={switches.failNextAnswer}
+            />
+          </Part>
         </SidePanelContent>
       </SidePanel>
     </>

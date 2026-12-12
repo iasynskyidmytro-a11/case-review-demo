@@ -8,12 +8,19 @@ import { DemoControls } from "@/features/demo-controls/demo-controls";
 import { ApiClientProvider } from "@/lib/api/provider";
 import { wait, waitForTheMock } from "@/lib/mock-api/component-test-kit";
 import { MockSwitchesProvider } from "@/lib/mock-api/switches";
-import { openMock, settled } from "@/lib/mock-api/test-kit";
+import {
+  eventsOf,
+  OTHER_QUESTION_ID,
+  openMock,
+  QUESTION_ID,
+  settled,
+} from "@/lib/mock-api/test-kit";
 
 const DEMO_CONTROLS = { name: "Demo controls" };
 const RESET = { name: "Reset demo" };
 const SLOW = { name: "Slow requests" };
 const FAIL = { name: "Fail next save" };
+const FAIL_ANSWER = { name: "Fail next answer" };
 const NOT_RESET = "The demo could not be reset. Try again.";
 
 beforeEach(() => {
@@ -79,7 +86,7 @@ it("is not there when no mock answers the page", () => {
 });
 
 describe("the panel", () => {
-  it("says what each of its three controls is for", () => {
+  it("says what each of its four controls is for", () => {
     opened();
 
     expect(panel().getByRole("button", RESET)).toHaveAccessibleDescription(
@@ -89,8 +96,11 @@ describe("the panel", () => {
       /Every answer takes two seconds/,
     );
     expect(panel().getByRole("checkbox", FAIL)).toHaveAccessibleDescription(
-      /fails once/,
+      /The next Accept, Reject or Undo fails once/,
     );
+    expect(
+      panel().getByRole("checkbox", FAIL_ANSWER),
+    ).toHaveAccessibleDescription(/The next chat answer fails once/);
   });
 
   it("opens, is used and closes with the keyboard, and gives the focus back to its button", async () => {
@@ -161,16 +171,48 @@ describe("the switches", () => {
     expect(worked.status).toBe(200);
   });
 
+  it("show a failure of the next answer that waits, turn it off when that answer has started, and let it be taken back", async () => {
+    const { api, mock } = opened();
+    const fail = panel().getByRole("checkbox", FAIL_ANSWER);
+    const lastEventOf = async (id: string) => {
+      const sent = await settled(
+        api.sendChatMessage("demo", { id, text: "Why is it flagged?" }),
+      );
+      if (sent.status !== 200) throw new Error("A stream was expected.");
+      return (await eventsOf(sent.stream)).at(-1)?.type;
+    };
+
+    fireEvent.click(fail);
+    const waiting = {
+      shown: isOn(FAIL_ANSWER),
+      mock: mock.switches().failsNextAnswer,
+      save: isOn(FAIL),
+    };
+    const failed = await lastEventOf(QUESTION_ID);
+    await wait();
+    const afterTheFailure = isOn(FAIL_ANSWER);
+    fireEvent.click(fail);
+    fireEvent.click(fail);
+    const worked = await lastEventOf(OTHER_QUESTION_ID);
+
+    expect(waiting).toEqual({ shown: true, mock: true, save: false });
+    expect(failed).toBe("error");
+    expect(afterTheFailure).toBe(false);
+    expect(worked).toBe("done");
+  });
+
   it("show what was turned on before the panel was opened", () => {
     const kit = openMock();
     kit.mock.setSlow(true);
     kit.mock.failNextSave();
+    kit.mock.failNextAnswer();
     render(page(kit));
 
     fireEvent.click(screen.getByRole("button", DEMO_CONTROLS));
 
     expect(panel().getByRole("checkbox", SLOW)).toBeChecked();
     expect(panel().getByRole("checkbox", FAIL)).toBeChecked();
+    expect(panel().getByRole("checkbox", FAIL_ANSWER)).toBeChecked();
   });
 });
 

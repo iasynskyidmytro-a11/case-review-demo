@@ -36,15 +36,19 @@ export type MockApiOptions = {
   sessionHasEnded?: () => boolean;
 };
 
-export type MockSwitches = { slow: boolean; failsNextSave: boolean };
+export type MockSwitches = {
+  slow: boolean;
+  failsNextSave: boolean;
+  failsNextAnswer: boolean;
+};
 
 export type MockApi = {
   transport: Transport;
   setSlow: (slow: boolean) => void;
   failNextSave: (fails?: boolean) => void;
-  failNextAnswer: () => void;
-  // The same object until a switch is turned, by a call or by the save
-  // that a failure was waiting for.
+  failNextAnswer: (fails?: boolean) => void;
+  // The same object until a switch is turned, by a call or by the save or
+  // the answer that a failure was waiting for.
   switches: () => MockSwitches;
   onSwitch: (listener: () => void) => () => void;
   close: () => void;
@@ -78,14 +82,19 @@ export function createMockApi({
 }: MockApiOptions): MockApi {
   const running = new Set<Run>();
   const listeners = new Set<() => void>();
-  let switches: MockSwitches = { slow: false, failsNextSave: false };
+  let switches: MockSwitches = {
+    slow: false,
+    failsNextSave: false,
+    failsNextAnswer: false,
+  };
   let closed = false;
 
   function turn(change: Partial<MockSwitches>): void {
     const next = { ...switches, ...change };
     if (
       next.slow === switches.slow &&
-      next.failsNextSave === switches.failsNextSave
+      next.failsNextSave === switches.failsNextSave &&
+      next.failsNextAnswer === switches.failsNextAnswer
     ) {
       return;
     }
@@ -96,7 +105,11 @@ export function createMockApi({
   const chat: Chat = {
     storage,
     answering: null,
-    failNextAnswer: false,
+    takeFailure() {
+      if (!switches.failsNextAnswer) return false;
+      turn({ failsNextAnswer: false });
+      return true;
+    },
     pieceMs: () =>
       switches.slow ? MOCK_TIMING.slowPieceMs : MOCK_TIMING.pieceMs,
     isOver,
@@ -231,8 +244,8 @@ export function createMockApi({
         listeners.delete(listener);
       };
     },
-    failNextAnswer() {
-      chat.failNextAnswer = true;
+    failNextAnswer(fails = true) {
+      turn({ failsNextAnswer: fails });
     },
     close,
   };
