@@ -7,7 +7,6 @@ import { SignInScreen } from "@/app/sign-in/sign-in-screen";
 const MICROSOFT = { name: "Sign in with Microsoft" };
 const DEMO_USER = { name: "Continue as demo user" };
 
-// The answer of the server to the sign-in requests of the library's client.
 let answer: () => Promise<Response> = () => new Promise(() => undefined);
 let requests: string[] = [];
 

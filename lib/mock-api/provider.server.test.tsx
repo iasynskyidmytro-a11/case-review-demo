@@ -4,8 +4,6 @@ import type { ApiClient } from "@/lib/api/client";
 import { useApiClient } from "@/lib/api/provider";
 import { MockApiProvider } from "@/lib/mock-api/provider";
 
-// Node.js has no `window`: a provider that reached for the session storage
-// here would throw.
 it("renders on the server without the session storage, and its client sends nothing there", async () => {
   const fetchOnTheServer = vi.fn<typeof fetch>();
   vi.stubGlobal("fetch", fetchOnTheServer);

@@ -1,6 +1,3 @@
-// A white part of the page with a heading row and a body. The chat column
-// and the panel over the page both take their classes from here, so the two
-// look the same. Whether it is shown is left to the place that uses it.
 export const PANE = "min-h-0 min-w-0 flex-col border-line bg-surface shadow-xs";
 
 export const PANE_HEADER =

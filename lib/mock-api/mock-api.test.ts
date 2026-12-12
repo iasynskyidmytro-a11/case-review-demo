@@ -541,7 +541,6 @@ describe("a reload of the page", () => {
     await vi.advanceTimersByTimeAsync(
       MOCK_TIMING.answerMs + MOCK_TIMING.pieceMs,
     );
-    // The page is gone, and its timers with it.
     vi.clearAllTimers();
 
     const after = openMock();

@@ -111,8 +111,6 @@ export function MockApiProvider({
     tryToOpen(sessionMark);
   }, [sessionMark]);
 
-  // "Try again" is gone when the demo starts, and the focus with it. It goes
-  // to the main heading of the page that has come in its place.
   useEffect(() => {
     if (startedLate) {
       page.current

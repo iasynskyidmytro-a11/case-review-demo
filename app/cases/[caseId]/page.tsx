@@ -34,10 +34,6 @@ export default async function CasePage({
         sessionMark={session.mark}
         signedInUser={signedInUser}
       >
-        {/* From `lg` the page is as high as the window and its two columns
-            scroll, each by itself. Below that the page scrolls as one,
-            header included: at a high zoom a header that stays takes the
-            screen. */}
         <div className="flex min-h-dvh flex-col lg:h-dvh">
           <header>
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 bg-brand px-4 py-2 text-on-brand lg:px-6">

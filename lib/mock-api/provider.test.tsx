@@ -216,7 +216,6 @@ describe("a browser that refuses the session storage", () => {
 
       const failed = await outcomeOf(api.getCase("demo"));
 
-      // It got no answer: what the browser said was thrown.
       expect(["SecurityError", "InvalidStateError"]).toContain(
         (failed as DOMException).name,
       );

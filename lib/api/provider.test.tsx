@@ -17,7 +17,6 @@ it("gives the page the client it was given", () => {
 });
 
 it("refuses to work with no provider above it", () => {
-  // React reports the error of a render to the console as well.
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 
   expect(() => renderHook(() => useApiClient())).toThrow(

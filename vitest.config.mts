@@ -7,7 +7,6 @@ export default defineConfig({
     // not have. A test that needs a DOM starts with
     // `// @vitest-environment jsdom`.
     environment: "node",
-    // *.spec.ts in e2e/ belongs to Playwright.
     include: ["**/*.test.{ts,tsx}"],
     exclude: ["node_modules/**", ".next/**", "e2e/**"],
     setupFiles: ["./vitest.setup.ts"],

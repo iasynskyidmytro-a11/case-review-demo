@@ -97,7 +97,6 @@ it("opens the chat as a panel with the keyboard, keeps the focus in it, and give
   expect(within(panel).getByText("The chat")).toBeVisible();
   expect(panel).not.toHaveAttribute("aria-describedby");
   expect(close).toHaveFocus();
-  // The rest of the page is out of reach while the panel is open.
   expect(screen.queryByRole("region", REVIEW_POINTS)).toBeNull();
   expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
 

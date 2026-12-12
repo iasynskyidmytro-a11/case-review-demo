@@ -213,7 +213,6 @@ describe("a failure", () => {
     expect(requests).toHaveLength(3);
     expect(heading()).toHaveTextContent(DEMO_CASE.clientName);
     expect(heading()).toHaveFocus();
-    // The page is not scrolled to the heading.
     expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();

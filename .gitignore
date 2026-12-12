@@ -21,7 +21,6 @@ next-env.d.ts
 
 npm-debug.log*
 
-# Settings of one machine.
 .idea/
 *.iml
 .vscode/

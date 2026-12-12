@@ -103,7 +103,6 @@ async function backOnTheCaseWithNothingStored(page: Page): Promise<void> {
 
 type Axe = (page: Page, name: string) => Promise<unknown[]>;
 
-// Runs inside the one test that is signed in, in tabs of its own.
 export async function checkCaseSession(
   page: Page,
   browser: Browser,

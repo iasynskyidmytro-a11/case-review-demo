@@ -13,8 +13,6 @@ export function useCase(caseId: string) {
       const result = await api.getCase(caseId, { signal });
       if (result.status === 200) return result.data;
       if (result.status === 404) return null;
-      // 400 says the id is not valid, which the route has already checked.
-      // Like a status the spec does not name, it is a failure.
       throw new Error(
         `The API answered ${String(result.status)} to the request for a case.`,
       );

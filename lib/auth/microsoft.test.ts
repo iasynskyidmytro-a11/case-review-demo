@@ -327,8 +327,6 @@ describe("other ways in", () => {
   });
 });
 
-// What the library gives back when the signed-in user asks it for the tokens
-// of the Microsoft account.
 async function storedTokens(auth: Auth, response: Response): Promise<unknown> {
   const cookie = cookiesOf(response);
   const listed = await auth.handler(
