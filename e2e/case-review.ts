@@ -7,7 +7,9 @@ const NOTE =
 // Leaves the demo as it found it, every point open and the filter on All:
 // the checks that follow count on that.
 export async function checkCaseReview(page: Page, axe: Axe): Promise<void> {
-  const cards = page.getByRole("listitem");
+  const cards = page
+    .getByRole("region", { name: "Review points" })
+    .getByRole("listitem");
   const point = (index: number) => cards.nth(index);
   const title = (index: number) =>
     point(index).getByRole("heading", { level: 3 });
