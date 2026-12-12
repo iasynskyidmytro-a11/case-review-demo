@@ -1,7 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage, DecisionInput } from "@/lib/api/client";
-import { DEMO_CASE, REVIEW_POINTS } from "@/lib/demo-data/fixtures";
+import {
+  CHAT_ANSWERS,
+  CHAT_JOKES,
+  DEFAULT_CHAT_ANSWER,
+  DEMO_CASE,
+  NO_MORE_JOKES,
+  promptsIn,
+  REVIEW_POINTS,
+  speakersIn,
+} from "@/lib/demo-data/fixtures";
 import { MOCK_TIMING } from "@/lib/mock-api/mock-api";
 import {
   eventsOf,
@@ -515,7 +524,9 @@ describe("the chat", () => {
     const events = await ask(openMock(), "What is the weather like?");
 
     const last = events.at(-1);
-    expect(last?.type === "done" && last.message.text).toContain("a demo");
+    expect(last?.type === "done" && last.message.text).toBe(
+      DEFAULT_CHAT_ANSWER,
+    );
   });
 
   it("refuses a message that does not follow the contract", async () => {
@@ -665,6 +676,146 @@ describe("the chat", () => {
 
     expect(saved.status).toBe(200);
     expect(events.at(-1)?.type).toBe("error");
+  });
+});
+
+describe("the jokes", () => {
+  async function answerTo(opened: Opened, question: string) {
+    const last = (await ask(opened, question, crypto.randomUUID())).at(-1);
+    return last?.type === "done" ? last.message.text : last?.type;
+  }
+
+  async function rolesOf(opened: Opened) {
+    return (await historyOf(opened)).map(({ role }) => role);
+  }
+
+  it("are told one after another, also when they are asked for in other words and letters, and then the mock says that it has no more", async () => {
+    const opened = openMock();
+    const answers: unknown[] = [];
+
+    for (const question of [
+      "joke",
+      "Tell me a JOKE",
+      "Another Joke, please",
+      "joke",
+      "One more joke?",
+    ]) {
+      answers.push(await answerTo(opened, question));
+    }
+
+    expect(answers).toEqual([...CHAT_JOKES, NO_MORE_JOKES, NO_MORE_JOKES]);
+  });
+
+  it("leave the answers about the review points and the answer to anything else as they were", async () => {
+    const opened = openMock();
+
+    const first = await answerTo(opened, "joke");
+    const topic = await answerTo(opened, "And the superannuation?");
+    const other = await answerTo(opened, "What is the weather like?");
+    const second = await answerTo(opened, "joke");
+
+    expect([first, second]).toEqual(CHAT_JOKES.slice(0, 2));
+    expect(topic).toBe(CHAT_ANSWERS[1].text);
+    expect(other).toBe(DEFAULT_CHAT_ANSWER);
+  });
+
+  it("are not used up by an answer that has failed or was stopped: asking again tells the same one, and the question is stored once", async () => {
+    const opened = openMock();
+    const again = async (id: string) => {
+      const retry = await settled(opened.api.requestChatAnswer("demo", id));
+      if (retry.status !== 200) throw new Error("A stream was expected.");
+      const last = (await eventsOf(retry.stream)).at(-1);
+      return last?.type === "done" ? last.message.text : last?.type;
+    };
+
+    opened.mock.failNextAnswer();
+    const failed = await answerTo(opened, "joke");
+    const afterTheFailure = await again(
+      (await historyOf(opened)).at(-1)?.id ?? "",
+    );
+    const stop = new AbortController();
+    const stopped = opened.api.sendChatMessage(
+      "demo",
+      { id: OTHER_QUESTION_ID, text: "joke" },
+      { signal: stop.signal },
+    );
+    await vi.advanceTimersByTimeAsync(
+      MOCK_TIMING.answerMs + MOCK_TIMING.pieceMs,
+    );
+    await stopped;
+    stop.abort();
+    await vi.runAllTimersAsync();
+    const afterTheStop = await again(OTHER_QUESTION_ID);
+
+    expect(failed).toBe("error");
+    expect([afterTheFailure, afterTheStop]).toEqual(CHAT_JOKES.slice(0, 2));
+    expect(await rolesOf(opened)).toEqual([
+      "user",
+      "assistant",
+      "user",
+      "assistant",
+    ]);
+  });
+
+  it("go on after a reload, and start with the first one again after a reset", async () => {
+    const first = await answerTo(openMock(), "joke");
+    const reloaded = openMock();
+
+    const second = await answerTo(reloaded, "joke");
+    await settled(reloaded.api.resetDemo());
+    const afterTheReset = await answerTo(reloaded, "joke");
+
+    expect([first, second]).toEqual(CHAT_JOKES.slice(0, 2));
+    expect(afterTheReset).toBe(CHAT_JOKES[0]);
+  });
+
+  it("are dialogues: each names its speakers, also for a part of it, and has an empty line after its first line", () => {
+    const speakers = CHAT_JOKES.map((joke) => speakersIn(joke));
+
+    expect(speakers).toEqual([
+      ["Gentleman", "Butler"],
+      ["Woman", "Zorro", "Horse"],
+      ["Doctor", "Trainee"],
+    ]);
+    expect(CHAT_JOKES.map((joke) => speakersIn(joke.slice(0, 90)))).toEqual(
+      speakers,
+    );
+    expect(
+      ["", DEFAULT_CHAT_ANSWER, NO_MORE_JOKES].map(
+        (text) => speakersIn(text).length,
+      ),
+    ).toEqual([0, 0, 0]);
+    expect(
+      CHAT_JOKES.every((joke) =>
+        speakersIn(joke).every((name) => joke.includes(`\n${name}: "`)),
+      ),
+    ).toBe(true);
+    expect(CHAT_JOKES.map((joke) => joke.split("\n")[1])).toEqual(["", "", ""]);
+  });
+
+  it("stand beside two answers that name phrases to pick, each of which is in its answer and has an answer of its own", async () => {
+    const opened = openMock();
+    const [joke, motor, loan] = promptsIn(DEFAULT_CHAT_ANSWER);
+
+    expect(promptsIn(DEFAULT_CHAT_ANSWER)).toEqual([
+      "joke",
+      "motor vehicle expenses",
+      "the loan to a director",
+    ]);
+    expect(promptsIn(NO_MORE_JOKES)).toEqual([motor, loan]);
+    expect(
+      [DEFAULT_CHAT_ANSWER, NO_MORE_JOKES].every((answer) =>
+        promptsIn(answer).every((phrase) => answer.includes(phrase)),
+      ),
+    ).toBe(true);
+    expect(
+      [CHAT_JOKES[0], CHAT_ANSWERS[0].text, "joke"].map(
+        (text) => promptsIn(text).length,
+      ),
+    ).toEqual([0, 0, 0]);
+    expect(await answerTo(opened, joke)).toBe(CHAT_JOKES[0]);
+    expect(await answerTo(opened, motor)).toBe(CHAT_ANSWERS[0].text);
+    expect(await answerTo(opened, loan)).toBe(CHAT_ANSWERS[4].text);
   });
 });
 

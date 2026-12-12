@@ -108,4 +108,85 @@ export const CHAT_ANSWERS: readonly {
 ];
 
 export const DEFAULT_CHAT_ANSWER =
-  "This is a demo, so the answers are prepared in advance. Ask about one of the review points, for example the motor vehicle expenses or the loan to a director.";
+  "I'm running in demo mode, but we can still have some fun! Ask me for a joke, or let's get down to business and talk about motor vehicle expenses or the loan to a director.";
+
+const BARRYMORE_JOKE = [
+  "An English gentleman away on business calls home. His butler answers.",
+  "",
+  'Gentleman: "Barrymore, how is my wife?"',
+  'Butler: "One moment, sir... She\'s in her bedroom making love to another gentleman."',
+  'Gentleman: "Take the gun from my desk and shoot them both."',
+  'Butler: "Very good, sir... It\'s done. I shot your wife in the bedroom and the gentleman as he tried to escape through the conservatory."',
+  'Gentleman: "But Barrymore, I don\'t have a conservatory!"',
+  'Butler: "Then you must have the wrong number, sir."',
+  'Gentleman: "Oh, terribly sorry."',
+  'Butler: "Not at all, sir."',
+].join("\n");
+
+const ZORRO_JOKE = [
+  "Zorro is visiting his married lover.",
+  "",
+  'Woman: "What if my husband comes home unexpectedly?"',
+  "Zorro: \"Don't worry, darling. My horse is waiting right below the balcony. I'll jump onto his back and ride away.\"",
+  "Reassured, she takes him to the bedroom. A little later, there's a knock at the door. Zorro immediately jumps off the balcony. The woman opens the front door and finds Zorro's horse standing there.",
+  "Horse: \"Could you tell Zorro it's raining outside? I'll wait for him in the hallway.\"",
+].join("\n");
+
+const DOCTOR_JOKE = [
+  "A doctor urgently needs to use the toilet and asks his trainee to look after the patients while he's away. When he returns, he asks:",
+  "",
+  'Doctor: "So, how did it go?"',
+  'Trainee: "Pretty well. The first patient had constipation."',
+  'Doctor: "What did you give him?"',
+  'Trainee: "A laxative."',
+  'Doctor: "And what happened?"',
+  'Trainee: "He walked out of the office and suddenly started running."',
+  'Doctor: "Good. Who was next?"',
+  'Trainee: "A patient with diarrhoea."',
+  'Doctor: "What did you give him?"',
+  'Trainee: "A laxative."',
+  'Doctor: "And what happened?"',
+  'Trainee: "He ran out of the office, then suddenly gave up and started walking."',
+  'Doctor: "Right... Anyone else?"',
+  'Trainee: "Yes, a man with a terrible cough."',
+  'Doctor: "And what did you give him?"',
+  'Trainee: "A laxative."',
+  'Doctor: "Are you crazy? You can\'t treat a cough with a laxative!"',
+  'Trainee: "Really? Look out the window. He\'s holding on to a lamppost, too afraid to cough!"',
+].join("\n");
+
+export const CHAT_JOKES: readonly string[] = [
+  BARRYMORE_JOKE,
+  ZORRO_JOKE,
+  DOCTOR_JOKE,
+];
+
+export const NO_MORE_JOKES =
+  "That's all the jokes I've got. Time to get back to work! How about motor vehicle expenses or the loan to a director?";
+
+const TOPICS = ["motor vehicle expenses", "the loan to a director"];
+
+const CHAT_PROMPTS: readonly (readonly [string, readonly string[]])[] = [
+  [DEFAULT_CHAT_ANSWER, ["joke", ...TOPICS]],
+  [NO_MORE_JOKES, TOPICS],
+];
+
+const NONE: readonly string[] = [];
+
+const DIALOGUES: readonly (readonly [string, readonly string[]])[] = [
+  [BARRYMORE_JOKE, ["Gentleman", "Butler"]],
+  [ZORRO_JOKE, ["Woman", "Zorro", "Horse"]],
+  [DOCTOR_JOKE, ["Doctor", "Trainee"]],
+];
+
+// Also for a part of the answer: it is shown as a dialogue while it comes.
+export function speakersIn(answer: string): readonly string[] {
+  if (answer === "") return NONE;
+  return DIALOGUES.find(([text]) => text.startsWith(answer))?.[1] ?? NONE;
+}
+
+// The phrases of a prepared answer that the visitor can pick as the next
+// message. Only a text that is one of these answers, whole, has any.
+export function promptsIn(answer: string): readonly string[] {
+  return CHAT_PROMPTS.find(([text]) => text === answer)?.[1] ?? NONE;
+}
