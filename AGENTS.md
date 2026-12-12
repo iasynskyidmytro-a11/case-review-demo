@@ -21,7 +21,8 @@ not need.
 4. A large stage is split into small tasks, such as 1.7.1 and 1.7.2, which
    are done one after another. `PLAN.md` lists the tasks of the stage that
    is in work. A task is marked there as done when the checks it touches
-   have passed.
+   have passed. The tasks of a finished stage stay there as the criteria a
+   later change is checked against.
 5. A branch can hold several commits. Each commit is one small change with a
    meaning of its own, which can be reviewed in a few minutes.
 6. The agent never commits, pushes or merges on its own. The owner reads the
@@ -45,9 +46,13 @@ From a stage to `main`:
 3. When the owner agrees, the change is committed and pushed, and a pull
    request into `main` is opened. Its title has the form
    `feat: <stage number> <action description>`, for example
-   `feat: 1.6 add the mock API`. Its description says what changed, how it
-   was tested and what was not checked. The agent prepares the pull request
-   description. The owner opens and merges the pull request through GitHub.
+   `feat: 1.6 add the mock API`. This form is for a stage of the plan. A
+   change to the documents alone, which belongs to no stage, has the prefix
+   `docs:` and no stage number, for example
+   `docs: restructure the documentation`. The description of a pull request
+   says what changed, how it was tested and what was not checked. The agent
+   prepares the pull request description. The owner opens and merges the
+   pull request through GitHub.
 4. CI runs the checks on the pull request.
 5. The pull request is merged only when CI is green and the owner approves.
    Pull requests are merged using a merge commit, preserving the individual
@@ -96,8 +101,9 @@ substantial change.
    A feature does not import from another feature; what two features share
    moves to `lib` or `components/ui`.
 7. Demo-only parts - the mock, the demo controls, the demo-user entry - live
-   in their own folders and are switched by configuration. Removing them does
-   not touch a screen.
+   in their own folders and are switched by configuration. Removing one
+   changes only the places in `app/` that put a page together, the sign-in
+   screen among them. No independent feature has to change.
 8. Versions are pinned to supported releases that have been out for a while;
    a security fix is taken at once, whatever its age. The lockfile is
    committed and the Node version is fixed. Every direct dependency has one
@@ -156,6 +162,44 @@ substantial change.
   comment would not make the code materially harder to understand or safely
   maintain, remove it.
 
+## Documentation
+
+A detailed description has one home. Another document may give a short
+overview of it with a link, and does not repeat it.
+
+| Document | What it holds |
+|---|---|
+| `README.md` | what the project is and how to run it, for a visitor of the repository: the features, the stack, the settings, the commands, the status, and where to read more |
+| `PLAN.md` | the scope, the requirements, the decisions with their reasons, the stages and the criteria of their tasks |
+| `AGENTS.md` | the rules of the work |
+| `docs/ARCHITECTURE.md` | how the app is put together now: the modules and their borders, the way of the data, and what must stay true in the code |
+| `docs/TESTING.md` | the testing strategy: the kinds of tests and their coverage, how to run them, the checks by hand, and the limits that matter |
+| `docs/DEPENDENCIES.md` | every direct dependency, why it was chosen, and the limits of the libraries |
+
+- A document says what cannot be read from the code, the tests or the Git
+  history: a requirement, a reason, a constraint, a limit, a step for a
+  person. It does not retell the code.
+- There is no detailed catalogue of the automated tests: no list of the
+  test files and no list of their scenarios. A short overview of the main
+  test flows is fine, such as the table of the end-to-end files in
+  `docs/TESTING.md`. A check by hand is no such catalogue: its steps are
+  written out, because a person has to follow them.
+- A document says what is true now. It keeps no record of when something
+  was built or checked, and tells no story of a stage.
+- `docs/TESTING.md` describes the strategy, the coverage, the steps of a
+  check and the limits that matter, not the history of single runs. How a
+  change was tested and what was not checked goes into the description of
+  its pull request.
+- When a fact changes, its description is brought up to date where it
+  stands. A second description is not added beside it.
+- A new requirement, decision or limit that matters is written down, in the
+  document that holds its kind.
+- The documents are brought up to date in the task that changes the facts.
+  A mismatch that is known is corrected then, not put off.
+- `README.md` is for a visitor. A new feature is a line in its list, not a
+  section. About 300 lines is what to aim at, not a limit.
+- A new document needs the agreement of the owner.
+
 ## Failure paths
 
 Every request has its loading, empty and error state designed, not assumed.
@@ -179,21 +223,26 @@ starting set instead of breaking the page.
 ## Tests
 
 - Each behaviour in the plan has an automated test, or a manual check that
-  the README names.
+  `docs/TESTING.md` names.
 - Tests go through the real API client and the real mock logic. Our own
   modules are not replaced by hand-made stubs.
 - A contract test checks every answer of the mock against the spec: status,
   content type, body and the format of errors; for the chat stream also the
   order and the content of the events.
-- Microsoft sign-in cannot be tested automatically; it is checked by hand
-  and the README says so.
+- Microsoft sign-in cannot be tested automatically; it is checked by hand,
+  by the steps in `docs/TESTING.md`.
+- Manual testing complements automated coverage rather than duplicating it.
+  A check by hand is written only for what needs a person or a real outside
+  environment, such as a real Microsoft account, the look, the ease of use
+  and the system clipboard. A scenario that a test goes through is not
+  listed again as a check by hand, and that nobody ran it by hand is not a
+  gap in the coverage.
 
 ## Done means
 
 Lint, the format check, the type check, the tests, the spec lint, the check
 that the generated API client is current and the accessibility check all
 pass.
-The commands are added to this file together with the project scaffold.
 
 Lint and the format check pass with no errors and no warnings: a warning
 fails the check.
@@ -203,7 +252,7 @@ checks the code: JavaScript and TypeScript rules with type information,
 React Hooks and Next.js. Biome checks accessibility and the JSX rules, the
 formatting and the order of imports.
 
-The commands that exist so far:
+The commands:
 
 - `npm run api:lint` - the spec lint (Redocly CLI on
   `openapi/case-review.yaml`; a warning fails it)
@@ -230,14 +279,11 @@ The commands that exist so far:
 - `npm run e2e:ui` - the same tests in the interactive mode of Playwright
 - `npm run check` - every check above in one run: the spec lint, the check
   of the generated client, the type check, the lint, the unit and component
-  tests, the build and the end-to-end tests
+  tests, and the end-to-end tests, which build the app first
 
 CI runs the same commands on every pull request and on every push to `main`,
 with `npm audit` before them. A check that passed on one computer says
 nothing about CI: CI is green only when the run on GitHub is.
-
-The commands for the other checks are added here when those checks are set
-up.
 
 ## Never in this repository
 
