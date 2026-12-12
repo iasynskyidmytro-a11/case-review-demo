@@ -10,12 +10,15 @@
   --success-surface: #e2f5ed;
   --error: #9f2d2d;
   --error-surface: #fbeaea;
+  --attention: #92600a;
+  --attention-surface: #fff4d6;
   --page: #edf1f5;
   --surface: #ffffff;
   --surface-muted: #f6f8fb;
   --accent-soft: #e8eef4;
   --line: #dce3ea;
   --line-strong: #c3cbd6;
+  --line-field: #64748b;
   --ink: #14202c;
   --ink-secondary: #465668;
   /* For the white surface only: on the page background it is too pale to
@@ -33,12 +36,15 @@
   --color-success-surface: var(--success-surface);
   --color-error: var(--error);
   --color-error-surface: var(--error-surface);
+  --color-attention: var(--attention);
+  --color-attention-surface: var(--attention-surface);
   --color-page: var(--page);
   --color-surface: var(--surface);
   --color-surface-muted: var(--surface-muted);
   --color-accent-soft: var(--accent-soft);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
+  --color-line-field: var(--line-field);
   --color-ink: var(--ink);
   --color-ink-secondary: var(--ink-secondary);
   --color-ink-muted: var(--ink-muted);

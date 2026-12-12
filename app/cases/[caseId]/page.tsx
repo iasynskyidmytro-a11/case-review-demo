@@ -48,7 +48,10 @@ export default async function CasePage({
               </div>
             </div>
           </header>
-          <CaseWorkspace reviewPoints={<ReviewPoints />} chat={<Chat />} />
+          <CaseWorkspace
+            reviewPoints={<ReviewPoints caseId={caseId} />}
+            chat={<Chat />}
+          />
         </div>
       </ApiProvider>
     </>

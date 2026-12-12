@@ -88,6 +88,12 @@ test("the demo user signs in, sees the case page, signs out and is refused again
   ).toBeVisible();
   await expect(page.getByText("Signed in as Demo user")).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeEnabled();
+  // The checks below look at the page with its real cards.
+  await expect(
+    page
+      .getByRole("region", { name: "Review points" })
+      .getByRole("heading", { level: 3 }),
+  ).toHaveCount(6);
   expect(await demoData(page)).not.toBeNull();
   expect(await axe(page, "axe-case")).toEqual([]);
   await checkCaseLayout(page, axe);
