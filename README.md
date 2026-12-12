@@ -6,12 +6,12 @@ A small demo of one screen from an accounting workflow: an accountant opens
 a case, goes through the review points the system raised, accepts or rejects
 each suggested next step, and asks questions in a chat beside the list.
 
-The review points are built: the list, the decisions with their failures,
-the filter, the progress count and the demo controls. The chat is not built
-yet: its place on the case page holds one sentence. Under them the
-repository holds the project scaffold, the sign-in, the API contract with
-its generated client and the mock of the API; see
-[Current status](#current-status).
+The review points, the chat and the demo controls are built: the list, the
+decisions with their failures, the filter and the progress count; the
+history of the chat, a streamed answer with Stop, and a failure with "Try
+again". Under them the repository holds the project scaffold, the
+sign-in, the API contract with its generated client and the mock of the
+API; see [Current status](#current-status).
 
 ## Purpose
 
@@ -38,7 +38,8 @@ In place today:
 - An OpenAPI 3.1 spec, linted with Redocly CLI, and a typed `fetch` client
   that Orval generates from it
 - TanStack Query for the answers of the API in the browser: the header of
-  the case, the list of review points and the saving of a decision use it
+  the case, the list of review points, the saving of a decision and the
+  history of the chat use it
 - Radix Dialog for the chat panel of a narrow screen and for the panel of
   the demo controls, behind a component of our own
 - A mock of the API that runs in the browser, and a contract test that
@@ -161,8 +162,6 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 - A page that the browser brings back from its cache is loaded again, so
   the server checks its session.
 
-Not built yet: the chat of the case page. Its place holds one sentence.
-
 Known limits, accepted for a demo:
 
 - The library keeps records of users, accounts and sessions in the memory
@@ -265,9 +264,10 @@ if (result.status === 200) result.data.clientName;
 A part of a page takes its client from `useApiClient()` in
 `lib/api/provider.tsx`, and never makes one. The header of the case page
 sends `GET /cases/{caseId}`, the review points send the request for the
-list and the two requests of a decision, and the demo controls send
-`POST /demo/reset`; see [Case page](#case-page). The requests of the chat
-are not sent yet. The Next.js server has no routes for these requests.
+list and the two requests of a decision, the chat sends the request for
+its history and the two requests of an answer, and the demo controls send
+`POST /demo/reset`; see [Case page](#case-page). The Next.js server has no
+routes for these requests.
 
 ### Who answers
 
@@ -382,21 +382,36 @@ const api = createApiClient({
 - A reset puts back the data only. The switches of the mock stay as they
   are: slow requests stay slow, and a failure that was asked for with
   `failNextSave` or `failNextAnswer` still waits for its request.
-- A chat answer is sent as events, a piece every 60 ms. The message of the
+- A chat answer is sent as events, a piece every 60 ms, or every 400 ms
+  once `mock.setSlow(true)` was called. The message of the
   user is stored when the request is accepted, the answer when `done` is
   sent. One answer runs at a time. An answer that is stopped - the request
   is cancelled, or the reader lets go of the stream - is not stored, and it
   can be asked for again by the id of the message.
+- The answers of the chat are prepared. A question that names a review
+  point, by one of its words, gets the answer about that point. A question
+  with "joke" in it, in any letters, gets the next of three jokes, and
+  after the third an answer that there are no more. A joke is a short
+  dialogue: an empty line after its first line, and the name of the
+  speaker with a colon before what is said. Every other question gets one
+  answer that offers a joke and two of the topics.
+- Which joke is next is counted from the jokes that are stored, and the
+  mock keeps no count beside the data. So an answer that was stopped or
+  has failed uses up no joke, asking again tells the same one, a reload
+  goes on where the chat was, and a reset starts with the first joke.
 - `mock.failNextSave()` makes the next save or undo of a decision answer
   500 and store nothing; `mock.failNextSave(false)` takes back a failure
   that still waits. `mock.failNextAnswer()` ends the next chat answer with
-  an `error` event after its first piece. The demo has no control for the
-  second one; the tests use it.
-- `mock.switches()` says whether the answers are slow and whether a failed
-  save waits. `mock.onSwitch(listener)` tells a listener when one of the
-  two changes, also when the failure has happened and turned itself off.
-  The demo controls read both through `useMockSwitches()` in
-  `lib/mock-api/switches.tsx`, which gives nothing when no mock answers.
+  an `error` event after its first piece, and `mock.failNextAnswer(false)`
+  takes that back. The two failures are apart: a save does not use up the
+  failure of an answer, nor an answer the failure of a save.
+- `mock.switches()` says whether the answers are slow, whether a failed
+  save waits and whether a failed answer waits. `mock.onSwitch(listener)`
+  tells a listener when one of the three changes, also when a failure has
+  turned itself off: the one of a save when that save is answered, the one
+  of an answer when that answer starts. The demo controls read them
+  through `useMockSwitches()` in `lib/mock-api/switches.tsx`, which gives
+  nothing when no mock answers.
 - The mock checks the ids and the bodies of its requests by hand, a few
   fields each, and answers 400 with what is wrong. An id is decoded first,
   as a server reads a path. The contract test compares these checks with
@@ -417,8 +432,8 @@ const api = createApiClient({
 
 ## Case page
 
-`/cases/demo` has its header, its layout, the review points and the demo
-controls; the chat is a placeholder. The bar at the top holds the icon and
+`/cases/demo` has its header, its layout, the review points, the chat and
+the demo controls. The bar at the top holds the icon and
 the name of the app, and at the right "Demo controls", the name of the user
 and "Sign out". Under it `CaseHeader` in `features/case` shows, in a white
 card, the case that `GET /cases/{caseId}` answers with.
@@ -545,17 +560,166 @@ An open point has "Accept" and "Reject"; a decided one has "Undo".
 - While the list is loading, could not be loaded or has no points there is
   no count: the list says its state once.
 
+### Chat
+
+`Chat` in `features/chat` shows the history that
+`GET /cases/{caseId}/chat/messages` answers with and, under it, the message
+field. `ChatSession`, a provider that the page puts around `CaseWorkspace`,
+holds what has to outlive the chat: the chat is taken out of the page when
+its panel closes and when the width crosses 1024 px.
+
+- A message of the user stands at the right and an answer at the left,
+  each with who wrote it above it, in words: "You" and "Assistant". The
+  line breaks of a message are kept.
+- Until the history comes a status line says "Loading the chat...". A
+  failure is shown as "The chat could not be loaded." with "Try again"; a
+  404 says "The chat of this case was not found." and has no button; a
+  chat with no messages says "No messages yet. Ask a question about this
+  case." - unless it was given a first message to open with, as it is in
+  the demo. The message field is there once the history is.
+- `ChatSession` is the one reader of the history. So it is asked for once,
+  also while the chat panel is closed, and opening the panel sends nothing.
+- Enter and "Send" send the message, and Shift+Enter starts a new line.
+  The Enter that ends a word composed with an input method does not send.
+  A message is sent without the spaces around it, one of spaces only is
+  not sent, and the text is cut at 2000 characters, counted as the API
+  counts them.
+- The field is one line high and takes its height from its text, up to
+  about six lines; a longer text scrolls inside it. This is the
+  `field-sizing: content` of CSS and no script, so a text that is put back
+  into the field has its height at once. In a browser that does not know
+  the property the field stays one line high and scrolls.
+- The message is on the screen at once, with an id that the page makes, a
+  UUID, and the field is empty. The answer is read from the stream of
+  `sendChatMessage` and grows piece by piece, with "Answering..." under
+  it. "Send" reads "Stop" meanwhile, in the same button, so the focus
+  stays. One answer runs at a time: the next message can be typed, and is
+  sent after it.
+- A question of this page with what is known of its answer is an
+  exchange. The list is the history of the API with the exchanges of the
+  page laid over it, matched by the id of the question, and what the
+  history holds is shown from the history. Nothing is written into the
+  cached history by hand. When an exchange ends the history is asked for
+  again. So an answer for the history that was asked for before a message
+  neither takes that message from the screen nor shows it twice.
+- "Stop" cancels the request. The part that came stays and is marked
+  "Stopped", and a new message can be sent at once. Stopped before the
+  API has answered, the question stays on the screen with the same mark;
+  in the demo the mock has not stored it, so a reload does not bring it
+  back.
+- An `error` event, a stream that ends without `done`, any status but 200
+  and a request that got no answer are a failure: the part that came
+  stays, with the alert "The answer was not completed." under it.
+- "Try again" stands under the last question when it has no answer and
+  none is running: after a failure, after "Stop", and after a reload,
+  where the words beside it say "This question has no answer yet." It
+  asks for the answer with `requestChatAnswer`, by the id of the question,
+  and the new answer takes the place of the part that came. The question
+  is sent again, with the same id, only when the API answers 404 with
+  `message-not-found`. On 409 with `answer-exists` the answer is read
+  from the history; when the history cannot be read, the failure stays.
+  "Stop" while the history is read lets go at once: the answer is marked
+  "Stopped" and a new message can be sent. The request for the history is
+  not cancelled, and what it brings is shown when it comes.
+- Every request for an answer has a mark of its own, and an event counts
+  only while its request is the one of its question. So nothing of an
+  earlier stream changes the page after "Stop", after "Try again" or
+  after a reset. A request that a reset or the end of the session
+  cancelled is not a failure and shows nothing.
+- The list goes to its end when the user sends a message, and follows an
+  answer only while the user is at the end. A user who reads earlier
+  messages is not moved.
+- A whole answer is said to assistive technology once, as "Assistant:"
+  with its text, and a stop as "Answer stopped."; the text that grows is
+  not a live region. An answer that ends while the chat panel is closed is
+  not said when the panel is opened. After "Try again" the focus is in the
+  message field, and nothing that ends later moves it.
+- The text being typed, the exchanges with their parts and marks, and an
+  answer that is running stay when the panel is closed and when the width
+  crosses 1024 px. A reload keeps what the API has stored: the questions
+  and the whole answers.
+- A reset of the demo starts the chat again where it stands, on the sign
+  of `lib/api/data-epoch.ts`. The request that is running is cancelled
+  with no error; the exchanges, the marks and the text being typed go; and
+  from that moment the chat shows nothing of the history it holds, which
+  is of the data that was replaced. What a message shows of a copy goes as
+  well: the list of messages is made anew on that sign, so the first
+  message of the demo, which stays, has no tick and no message of a
+  refusal, and the status line says nothing of a copy. A copy that ends
+  after the reset shows nothing. It asks for the history again itself,
+  so a reset that could not be done shows the messages that are still
+  there. An exchange that is started while the reset is still running is
+  of the new data and stays.
+- A message of the assistant that has text has a small button at its top
+  right corner, `CopyButton` of `features/chat/copy-button.tsx`: on the
+  line of "Assistant", in line with the right edge of the answer, so it
+  takes no room from the text and never lies over it. It is always
+  visible. An answer has none while it comes; one that was stopped or has
+  failed has it, for the part that came. A message of the user has none.
+- A press puts the text of the message on the clipboard with
+  `navigator.clipboard.writeText()`: the text as the API sent it, with its
+  line breaks, and nothing of the page around it. For two seconds the
+  picture is a tick, and the name and the tooltip of the button are
+  "Copied" in place of "Copy response". The tooltip is the `title` of the
+  button, so the browser shows it. The focus stays on the button.
+- A copy can be refused: by the browser, or because a page that is not
+  served over HTTPS or from `localhost` has no clipboard. Then nothing
+  says that it worked. The button stays as it was and keeps the focus, and
+  a press tries again. Under the line of the button stands "Couldn't copy.
+  Try again.", the red message of `components/ui/error-message.tsx`. It
+  stays until a copy works. Only the answer whose copy failed last has
+  it, and it goes when that answer is asked for again and with a reset.
+- The result is said to assistive technology. A copy is said in the
+  status line of the chat, as "Copied.", each time in an element of its
+  own, so the same words are said again; the line holds the last thing
+  that happened, a copy or the end of an answer. A refusal is said by its
+  message, which is an alert and is put into the page anew for every
+  refusal.
+- A whole answer can have phrases of its text that the user picks as the
+  next message: buttons inside the text, with the look of a label, in a
+  frame of their own. A press
+  puts the phrase into the message field, in place of what was typed
+  there, and the focus into the field; nothing is sent until Enter or
+  "Send". An answer that is running, was stopped or has failed has none,
+  and neither has a message of the user.
+- The chat does not know which phrases these are. It asks
+  `useAnswerPrompts()` of `features/chat/answer-prompts.tsx`, and with
+  nobody to say so no text has any. In the demo `ApiProvider`, the place
+  that chooses the mock, gives it `promptsIn()` of
+  `lib/demo-data/fixtures.ts`, which knows two answers of the mock by
+  their whole text: the one to a question it has no answer for, with
+  "joke", "motor vehicle expenses" and "the loan to a director", and the
+  one after the last joke, with the two topics. No markup is read out of a
+  message.
+- In the same way the chat can be given a first message to open with. In
+  the demo it is the answer that offers a joke and the two topics, so the
+  labels are there before anything is asked. It stands first, above the
+  history, also after messages were sent, after a reload and after a
+  reset. It is no message of the API: it is not stored, not sent, and
+  uses up no joke.
+- The jokes of the demo are dialogues. `speakersIn()` of the same file
+  names the speakers of each, and the chat shows a name in bold at the
+  left, with what the speakers say in one column beside the names; a line
+  that nobody says runs across the whole width. It is shown that way while
+  the joke is still coming. The text of the message stays as the API sent
+  it.
+- With `API_BASE_URL` set the chat sends the same three requests to that
+  address, no text of that API becomes a control or a dialogue, and the
+  chat opens with no first message of its own. That was never run against
+  a server.
+
 ### Demo controls
 
 `DemoControls` in `features/demo-controls` is a button in the bar that
 opens a panel. It is there only when the mock answers: with `API_BASE_URL`
 set it shows nothing, and it needs no setting of its own.
 
-- "Reset demo" sends `POST /demo/reset`. Every point is open again and the
-  count is back at 0 of 6.
+- "Reset demo" sends `POST /demo/reset`. Every point is open again, the
+  count is back at 0 of 6, and the chat holds its first message only.
 - A reset cancels the saves that are running, with no error. It clears the
   messages of saves that failed, with their "Try again", and a note that
-  is being written. The filter and the two switches stay as they are.
+  is being written. The filter and the three switches stay as they are.
+  What it does to the chat is under [Chat](#chat).
 - While it runs the panel says "Resetting...", then "The demo was reset."
   or "The demo could not be reset. Try again.", and the button can be
   pressed again. A page that could not ask for its data again after the
@@ -565,10 +729,15 @@ set it shows nothing, and it needs no setting of its own.
   was reset." or "The demo could not be reset." The panel is not opened by
   force. When it is opened again it shows how the reset ended, and it
   forgets that when it is closed.
-- "Slow requests": every answer takes two seconds.
+- "Slow requests": every answer takes two seconds, and a chat answer
+  brings a piece every 400 ms.
 - "Fail next save": the next Accept, Reject or Undo fails once, and the
   switch turns itself off when that has happened. It can be switched off
   before that.
+- "Fail next answer": the next chat answer fails once, after its first
+  piece, and the switch turns itself off when that answer has started. It
+  can be switched off before that. It leaves "Fail next save" alone, and
+  that one leaves it alone.
 - The switches show what the mock does at that moment.
 - The cards start again when a reset is sent, because
   `startNewDataEpoch()` in `lib/api/data-epoch.ts` changes a number they
@@ -685,6 +854,65 @@ widths, and two tabs with data of their own. That was before this list was
 written, so it did not follow these steps one by one, and step 10 with the
 keyboard alone was not reported.
 
+### Checking the chat by hand
+
+For a person with a browser, on the case page of a demo user:
+
+1. Type a question and press Enter. Expected: the question at the right at
+   once and an empty field; "Assistant" with "Answering...", then the
+   answer, which grows; the button reads "Stop", and "Send" again at the
+   end.
+2. Turn on "Slow requests" and send a question. While the answer comes,
+   type the next one and press Enter. Expected: nothing is sent and the
+   text stays. After the answer Enter sends it.
+3. Press Shift+Enter several times. Expected: the field grows to six
+   lines, then scrolls inside, and the messages above it take less room.
+   Remove the text: the field gets lower. Send a message: one line again.
+4. With several answers in the chat, scroll up while an answer comes.
+   Expected: the list does not move. At its end it follows the answer.
+5. Make the window narrower than 1024 px and open the chat. Type three
+   lines, close the panel and open it. Expected: the text, with its
+   height. Send a question with "Slow requests" on, close the panel while
+   the answer comes, wait, and open it. Expected: the whole answer, once.
+6. Press "Stop" while an answer comes. Expected: the part that came,
+   "Stopped" and "Try again". "Try again" takes the part away, puts the
+   focus into the message field and brings the whole answer. Press "Stop"
+   at once, before the first words: the question stays, with "Stopped".
+7. Stop an answer and reload the page. Expected: the question, and under
+   it "This question has no answer yet." with "Try again".
+8. Turn on "Fail next answer" and send a question. Expected: the first
+   words, "The answer was not completed." and "Try again", which brings
+   the whole answer. In the panel the switch is off.
+9. With "Slow requests" on, press "Reset demo" while an answer comes.
+   Expected: at once only the first message of the assistant is left,
+   and the field is empty and one line high; "The demo was reset."
+10. Reload the page. Expected: the finished answers are there.
+11. Open the case in a new tab. Expected: the chat has one message of
+    the assistant, in which "joke", "motor vehicle expenses" and "the loan
+    to a director" are labels. Press one, with the
+    mouse and with Tab and Enter. Expected: the phrase is in the message
+    field, which has the focus, and nothing is sent. Change the text and
+    press Enter: it is sent.
+12. Ask for a joke four times. Expected: three jokes, each with the names
+    of its speakers in bold and their words in one column, then an answer
+    that there are no more, with the two topics as labels. Stop a joke and press
+    "Try again": the same joke. Reload and ask again: the sequence goes
+    on. Press "Reset demo" and ask: the first joke.
+13. Press the button at the top right of an answer, with the mouse and
+    with Tab and Enter. Expected: a tick for two seconds and the tooltip
+    "Copied". Paste into a text editor: the text of the answer with its
+    line breaks, and nothing else. A message of the user and an answer
+    that is still coming have no such button. Stop an answer and copy it:
+    the part that came. A copy that the browser refuses is not easy to
+    make by hand: the tests make it.
+
+The owner checked the look and the layout of the chat by hand on
+2026-12-12, when it had its history and its message field and sent nothing
+yet. Later that day the owner reported that the check by hand of the chat
+as it was built after that had passed, the copy of an answer among it.
+Which of these steps, which browser and which widths that check took was
+not reported, and no check with a screen reader was.
+
 ### Look
 
 One light theme: a navy bar with the icon and the name of the app, and under
@@ -705,7 +933,8 @@ direction and its colours.
   the demo cannot start.
 - `components/ui/pane.ts` holds the classes of a white panel with its
   heading row. The chat column and the chat panel of a narrow screen both
-  use them.
+  use them. A panel can hand its body over with no padding, to a part that
+  fills it and lays it out itself: the chat does.
 - `components/ui/error-message.tsx` is the red message that is an alert.
 - A state has three pairs of roles, each a colour with its surface:
   `success`, `error`, and `attention`, the amber of a review point that
@@ -717,7 +946,7 @@ direction and its colours.
 `CaseWorkspace` in `app/cases/case-workspace.tsx` puts the two parts of the
 page under the header: "Review points" and "Chat". Each part is a named
 region with its heading. What is inside comes from `features/review-points`
-and `features/chat`; the chat holds one sentence for now.
+and `features/chat`.
 
 - From 1024 px the parts are two columns, the review points on the left
   with about 65% of the width, the chat on the right with the rest. The
@@ -736,11 +965,16 @@ and `features/chat`; the chat holds one sentence for now.
   Dialog of Radix. No code of ours keeps the focus, listens for Escape or
   stops the scrolling. It appears and goes at once: nothing moves, so there
   is nothing for `prefers-reduced-motion` to switch off.
-- The chat is in the page once at a time, in the column or in the panel. It
-  starts again when it moves between them: when the panel opens, and when
-  the width crosses 1024 px. A panel left open goes when the screen gets
-  wide and does not come back by itself. Stage 3 has to keep the state of
-  the chat above both places; `PLAN.md` says so.
+- The chat is in the page once at a time, in the column or in the panel.
+  What is shown of it is made again when it moves between them: when the
+  panel opens, and when the width crosses 1024 px. Its state is not lost:
+  `ChatSession` holds it above both places. A panel left open goes when
+  the screen gets wide and does not come back by itself.
+- The chat fills the body of its pane and lays it out itself: the list of
+  messages scrolls, and the message field stays under it. The body of the
+  pane, in the column and in the panel, scrolls only when the window is too
+  low for both, so that at 320 px with the text at twice its size the list
+  and the field can both be reached.
 - A panel that is open when the screen gets wide leaves nothing behind: no
   cover over the page, no lock on its scrolling, no hold on the focus.
   "Open chat" is not shown on a wide screen, so the focus goes to the page
@@ -794,8 +1028,8 @@ own. Why there are two tools, and what each of them covers, is explained in
 ## Tests
 
 The tests cover the settings, sign-in, the pages behind it, the API client,
-the mock of the API, the header of the case page, the review points and the
-demo controls. The tests of the chat come with the chat.
+the mock of the API, the header of the case page, the review points, the
+chat and the demo controls.
 
 ### Unit and component tests
 
@@ -937,9 +1171,10 @@ the mock never gives the answer that is needed:
 - `features/review-points/format-amount.test.ts` - cents as Australian
   dollars.
 - `features/demo-controls/demo-controls.test.tsx` - the panel alone: no
-  panel when no mock answers; the three controls and the words beside
-  them; the keyboard; the switches and the mock; a failure that turns
-  itself off; the reset with its waiting, its failure and the next press;
+  panel when no mock answers; the four controls and the words beside
+  them; the keyboard; the switches and the mock; a failure of a save and
+  one of an answer that turn themselves off; the reset with its waiting,
+  its failure and the next press;
   a reset that ends after the panel was closed, done or not: said outside
   the panel and shown when the panel is opened again.
 - `app/cases/demo-controls.test.tsx` - the controls with the list and the
@@ -956,6 +1191,93 @@ the mock never gives the answer that is needed:
 arrow keys of the filter are the browser's own and jsdom does not have
 them: the end-to-end test presses them.
 
+The tests of the chat run the same real parts. Where the order of the
+answers matters a small transport stands in for a server, with an answer
+stream that the test feeds event by event:
+
+- `features/chat/chat.test.tsx` - the history: the loading line, then the
+  messages in the order of the API, each with who wrote it and with its
+  line breaks; no messages; a case the API does not have; a reload; the
+  request, its cancellation, and one request also when the chat comes into
+  the page later; a failure in four forms, "Try again" and its focus; a
+  request the page repeats by itself, which does not scroll a reader; the
+  list that opens at its end; the message field under the messages.
+- `features/chat/exchanges.test.ts` - the exchanges with no page around
+  them: the pieces of an answer joined; its end; an event that comes after
+  the end, of another request, or after a reset, which changes nothing; a
+  question asked again; what the history holds and no longer holds; the
+  order on the screen; which answer says that it was stopped, has failed
+  or was never given, and which one can be asked for again.
+- `features/chat/sending.test.tsx` - Enter, "Send", Shift+Enter and the
+  Enter of an input method; spaces and the limit of 2000 characters; the
+  answer of the mock, which grows, is announced once and takes no focus;
+  "Send" and "Stop" in one button; one answer at a time; the history and
+  the exchanges of the page with answers that come before, during and
+  after a message; the list that follows an answer and leaves a reader
+  alone.
+- `features/chat/stop-and-retry.test.tsx` - "Stop", also before the API
+  has answered; a failure in seven forms; "Try again" under the last
+  question only, after a reload, with an answer that takes the place of
+  the part, after a 404 with `message-not-found` and after other
+  refusals, after a 409 with `answer-exists` with a history that can and
+  cannot be read, with "Stop" while that history is read and a new
+  question sent before it has come, and its focus; with the mock, a
+  question that is stored once; an answer cancelled by a reset and by the
+  end of the session.
+- `features/chat/copy.test.tsx` - the button that copies an answer, with
+  a stand-in for the clipboard, which the test browser does not have: on
+  every message of the assistant that has text, also on the first one the
+  chat is given; on no message of the user, on no question without an
+  answer and on no answer that is coming; the whole text of a plain
+  answer and of a dialogue, with its line breaks; the part of an answer
+  that was stopped or has failed; the tick, the name and the tooltip for
+  two seconds, counted from the last press; the focus; Tab, Enter and the
+  space bar; a copy that the browser refuses and a page with no
+  clipboard, which show no tick, keep the focus, say "Couldn't copy. Try
+  again." under the line of the button and can be tried again; that
+  message anew for each refusal, under the answer pressed last, gone
+  after a copy that works and when its answer is asked for again; what is
+  said of a copy, also twice in a row and before and after an answer; a
+  reset, after which the first message has no tick, no message of a
+  refusal and nothing said, also for a copy that ends after it.
+- `app/cases/chat.test.tsx` - the chat in the real `CaseWorkspace`: the
+  text being typed, an answer that is running, and the parts and marks of
+  answers that were stopped or have failed, kept when the panel is closed
+  and when the width crosses 1024 px both ways, with one request.
+- `app/cases/chat-demo-controls.test.tsx` - the chat with the demo
+  controls: a reset during an answer, with and without a mock that cuts
+  the stream; no message of before a reset from the moment it is sent, and
+  none by an answer for the history that comes late; a reset that could
+  not ask for the history again, and one that could not be done; an
+  exchange that is started while a reset is still running; slow pieces;
+  one failed answer with "Try again"; a failure that is taken back; the
+  jokes, which start with the first one again after a reset.
+- `features/chat/prompts.test.tsx` - the phrases that an answer names, on
+  a stand-in for who names them: controls inside the text; each one put
+  into the message field in place of what was typed, with the focus there
+  and nothing sent until Enter; Tab, Enter and the space bar; no controls
+  with nobody to name them, in a message of the user, and in an answer
+  that is running, was stopped or has failed; a first message that the
+  chat is given to open with, in place of the words of an empty chat,
+  which stays first and is no message of the API; an answer that is a
+  dialogue, with the names of its speakers in bold, also while it comes,
+  and plain with nobody to name them.
+- `features/chat/demo-answers.test.tsx` - the jokes of the mock in the
+  chat: a joke that comes through the stream, with its line break; no joke
+  used up by "Stop" or by a failure, with "Try again" and one stored
+  question; the next joke after a reload.
+- `app/cases/chat-prompts.test.tsx` - who names the phrases, with the real
+  `ApiProvider`: with the address of an API the words of a demo answer
+  stay plain, and a chat with no messages says so; with the mock the chat
+  opens with its first message, which is not stored, the phrases of its
+  two answers are controls that put their words into the message field,
+  and the speakers of its jokes are named in bold.
+
+`features/chat/test-kit.tsx` holds what these tests share, and
+`app/cases/screen-test-kit.ts` the stand-in for the width of the screen.
+The height of the message field is checked in the browsers only: jsdom
+lays nothing out.
+
 The tests of the mock run the real mock over the session storage of jsdom,
 with the timers of the test tool in place of waiting:
 
@@ -968,11 +1290,16 @@ with the timers of the test tool in place of waiting:
   leaves the data of a later session.
 - `lib/mock-api/mock-api.test.ts` - the eight requests through the
   generated client: the starting set; a decision stored, repeated, replaced
-  and undone; a save that fails once; slow requests; the state of the two
-  switches of the demo controls; the chat with its
+  and undone; a save that fails once; slow requests, the pieces of an
+  answer among them; the state of the three switches of the demo controls,
+  and the two failures kept apart; the chat with its
   answer stream, a message sent twice, one id in capital and in small
-  letters, an answer asked for again, an answer that fails; reset; a
-  reload, also in the middle of an answer.
+  letters, an answer asked for again, an answer that fails; the jokes in
+  their order, asked for in other words and letters, not used up by an
+  answer that failed or was stopped, after a reload and after a reset; the
+  speakers that each joke names; the phrases of the two answers that name
+  some; reset; a reload, also in the
+  middle of an answer.
 - `lib/mock-api/concurrency.test.ts` - two changes at once; a request
   cancelled before its answer and before it is sent; a reset while a
   change, a read and an answer stream are running; one answer at a time;
@@ -1035,6 +1362,33 @@ Checks that were made once by hand and are not repeated by a test:
   change to that code is not covered by them.
 - No defect was planted in the code of the review points and of the demo
   controls: that round was left out of stage 2 on purpose.
+- No round of planted defects was made for the chat either. Once, when the
+  sending was built, eight places of that code were broken one at a time,
+  and each break failed a test; the code has changed since.
+- On 2026-12-12 a script looked at the chat in Chromium, on the production
+  build, and its pictures were read: an answer streamed with slow
+  requests, with the list kept at its end and left alone once it was
+  scrolled up; an answer that was stopped and one that failed, in the
+  column and in the panel; the panel of the demo controls with its four
+  controls; a reset during an answer; the phrases of a demo answer as
+  labels, one of them with the focus on it, and at 320 px with the text at
+  twice its size a list that does not scroll sideways. The three browsers
+  of the tests were asked whether they know `field-sizing: content`, and
+  all three do.
+- The same day a script looked at the jokes and at the copy button in
+  Chromium, Firefox and WebKit, on the production build. The names of the
+  speakers were bold and their words stood in one column, at 1440 px and
+  at 320 px. The copy button never lay over the text of an answer, at
+  1440 px, at 320 px and at 320 px with the text at twice its size, and
+  nothing scrolled sideways. A press, with the mouse and with Enter,
+  showed the tick and "Copied" in all three, and axe found nothing. In
+  Chromium the clipboard was read back: it held the text of the answer
+  with its line breaks and nothing else. No test of the repository reads
+  a real clipboard, so step 13 of the check by hand stays. With a
+  clipboard that the script made refuse, the message "Couldn't copy. Try
+  again." stood between the line of the button and the answer in all
+  three, the focus stayed on the button, nothing scrolled sideways at
+  320 px, also with the text at twice its size, and axe found nothing.
 - Twelve defects were planted in the provider of the mock, one at a time:
   no `mock.close` at the end of the session, no `sessionHasEnded`, a fixed
   text in place of the mark, a new client at every render, the session
@@ -1093,8 +1447,8 @@ npm run e2e:ui    # the same tests in the interactive mode of Playwright
   year of the demo case in its header, with its accessibility check, with
   its layout and with
   the demo data opened in the session storage, a case id that does not
-  exist answered with 404, the sign-out, which removes that data, and the
-  case page refused again. It is the only one: the server lets three sign-ins through
+  exist answered with 404, the sign-out, which removes that data and the
+  chat with it, and the case page refused again. It is the only one: the server lets three sign-ins through
   from one address in ten seconds, and three browsers run.
 - The Review flow runs inside that test, in `e2e/case-review.ts`, with the
   keyboard: Accept, with the focus on the next open point; Reject with a
@@ -1108,8 +1462,53 @@ npm run e2e:ui    # the same tests in the interactive mode of Playwright
   nothing; the list itself is checked before it. With a note open nothing
   scrolls sideways at 320 px and with the text at twice its size.
 - `e2e/case-page.ts` holds what the flows of the case page share. A flow
-  is a function that the signed-in test calls; the chat flow of stage 3 is
-  meant to be one more of them.
+  is a function that the signed-in test calls.
+- The Chat flow runs inside that test as well, in `e2e/case-chat.ts`, as
+  the last check before the sign-out, with the keyboard:
+  - the first message of the demo with its three phrases; Tab from the
+    list to the copy button and on to a phrase; Enter on the phrase, which
+    puts it into the message field and sends nothing;
+  - the question finished in the field and sent with Enter, and its
+    answer;
+  - "Slow requests" switched on in the demo controls, a question, the
+    first words of its answer, and "Stop", which keeps them;
+  - a new question after that, with "Try again" under no earlier one;
+  - "Fail next answer": an answer that keeps its first words and says that
+    it was not completed, and "Try again", which brings the whole answer
+    and stores the question once;
+  - a copy that the browser refuses;
+  - a reload, which keeps the questions and the whole answers;
+  - "Reset demo", which leaves the first message and an empty field;
+  - at 390 px the chat panel closed while a joke comes; the joke is whole
+    when the panel is opened again.
+- The sign-out at the end of the test finds a chat with four messages in
+  the demo data and removes it with the rest.
+- The Chat flow follows the focus: in the message field after a phrase,
+  after a message and after "Try again"; on the button after "Stop" and
+  after a refused copy; back on its button when a panel closes. Where a
+  key moved it, the test looks for the outline of the focus.
+- The Chat flow reads what the chat says to assistive technology, which
+  is the text of its status line and of its alerts: a whole answer once,
+  "Answer stopped.", "The answer was not completed." and "Couldn't copy.
+  Try again." each once, nothing for a history that was loaded or for an
+  answer that ended behind a closed panel, and no live region beside
+  these. No screen reader runs in a test.
+- In the Chat flow the axe check runs on the chat with its first message
+  only, with a history, with an answer that was stopped, with one that
+  failed, with a copy that was refused, and in the chat panel at 320 px.
+- The Chat flow ends with a look at the chat as it then is: the first
+  message, a joke, a question with an address of more than 100 characters
+  and no space, an answer with phrases, and the message of a refused
+  copy. At 1440, 1280, 1024, 960, 768, 390 and 320 px nothing scrolls
+  sideways, no part of a message sticks out of the list, no copy button
+  lies over a text, every phrase stays inside its text, and the message
+  field and its button are in view. The same holds at 1280 and at 320 px
+  with the text at twice its size. In a window 400 px high, at 320 and at
+  1280 px, the messages scroll and the field and its button can be
+  reached.
+- The clipboard of that flow is not a real one: a script of the test
+  makes it refuse. That a browser takes the text of an answer is not
+  tested there.
 - The layout is checked inside that test, in `e2e/case-layout.ts`: at
   1440, 1280, 1024, 960, 768, 390 and 320 px the two columns or the one,
   and no sideways scrolling; at 1366 x 768 two columns that scroll each by
@@ -1120,6 +1519,17 @@ npm run e2e:ui    # the same tests in the interactive mode of Playwright
   lock and no hold on the focus, and stays closed when the screen is
   narrow again; the axe check with the panel open; the text at twice its
   size at 1280, 1024 and 320 px.
+- The same check looks at the chat, under its first message of the demo,
+  with a history of 24 messages that it
+  writes into the session storage and removes at its end: sent one by one
+  they would take a minute in every browser. The list of messages opens at
+  its end and scrolls by itself, the message field stays in view, and a
+  message keeps its line breaks. The field grows with its text to six
+  lines, scrolls inside after that and gets lower again, in the column and
+  in the panel, while the list stays at its end; it keeps the height of a
+  text that is put back when the panel opens again, and is one line high
+  after a message is sent, which the mock answers. With the text at twice
+  its size the list and the field can both be reached.
 - The demo data and the end of a session are checked inside that test too,
   in `e2e/case-session.ts`, in tabs and browser contexts that share its
   session:
@@ -1217,8 +1627,16 @@ Done:
   error and not-found states; Accept, Reject with a note and Undo, shown
   at once and taken back on a failure, with "Try again" and "Dismiss"; the
   filter with its counts; the progress count in the header
-- the demo controls: a reset, slow requests and one failed save, in a
-  panel that is there only when the mock answers
+- the chat of the case page: the history with its loading, empty, error
+  and not-found states; a message sent with Enter or "Send" and its answer
+  streamed; Stop; a failure with "Try again"; a message field that grows
+  with its text; a button that copies an answer; all of it kept when the
+  chat panel is closed and when the width crosses 1024 px; in the demo, a
+  first message that the chat opens
+  with, phrases of an answer that are picked as the next message, and
+  three jokes
+- the demo controls: a reset, slow requests, one failed save and one
+  failed answer, in a panel that is there only when the mock answers
 - two commands for the AI coding assistant in `.claude/skills/`:
   `/project-verify` runs the checks, `/project-review` reviews a change
   before it is committed
@@ -1239,6 +1657,10 @@ Checked by hand on a local run:
 - the review points and the demo controls, by the owner on 2026-12-11 and
   2026-12-12: what was checked is under
   [Checking the review points by hand](#checking-the-review-points-by-hand)
+- the chat, by the owner on 2026-12-12: first its look and its layout,
+  then the chat as it was built after that, the copy of an answer among
+  it. What was reported is under
+  [Checking the chat by hand](#checking-the-chat-by-hand)
 
 Both pages were also checked at a width of 320 px and with the keyboard
 alone when the sign-in was built. They look different now: for the case
@@ -1269,10 +1691,22 @@ Not checked yet:
   test presses the keys and follows the focus
 - the error state of the list of review points by a person: the mock never
   fails that request, so the component tests show it
+- the steps under
+  [Checking the chat by hand](#checking-the-chat-by-hand) one by one, at
+  each width and in each browser: the owner reported that the check of
+  the chat had passed, not what it took in
+- the chat with a screen reader, and a real input method in the message
+  field: the tests read what the page would say and make the events of an
+  input method
+- the error state of the chat history by a person: the mock never fails
+  that request
+- a copy that the browser refuses, by a person, and a real clipboard in
+  an automated test: the tests give the page a clipboard of their own
+- an audit of the pages against WCAG by a person: axe finds a part of the
+  problems only
 
 Not built yet, planned in [PLAN.md](PLAN.md):
 
-- the chat: its place on the case page holds one sentence for now
 - an error page and a not-found page of our own: for now Next.js shows its
   own. They come with the final pass
 - a deployed version

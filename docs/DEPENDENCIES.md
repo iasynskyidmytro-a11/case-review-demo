@@ -41,7 +41,7 @@ CI, has no such cache.
 | `next` | 16.4.6 | the framework: routing, rendering on the server, the build | MIT | together with `@next/eslint-plugin-next`, the same version | React Router in framework mode; Vite if no server is needed |
 | `react` | 19.3.1 | the interface library | MIT | together with `react-dom`, the same version; `next` names the React versions it accepts | nothing without rewriting the screens |
 | `react-dom` | 19.3.1 | renders React on the server and in the browser | MIT | together with `react` | nothing, it belongs to React |
-| `@tanstack/react-query` | 5.108.4 | the cache of API answers in the browser: loading and error states, a change shown at once and rolled back on failure. Its provider is around the case pages; the header of a case and the list of review points are its queries, and a decision is saved as a mutation. Its own repeats of a failed query are switched off: a failure is shown at once, with a button to try again. So is its wait for the network: a request is sent whatever the browser says, because the mock needs no network | MIT | inside the 5 line as usual; it names the React versions it accepts | SWR; state and effects of React by hand |
+| `@tanstack/react-query` | 5.108.4 | the cache of API answers in the browser: loading and error states, a change shown at once and rolled back on failure. Its provider is around the case pages; the header of a case, the list of review points and the history of the chat are its queries, and a decision is saved as a mutation. The answer stream of the chat is not a mutation: a plain function reads it. Its own repeats of a failed query are switched off: a failure is shown at once, with a button to try again. So is its wait for the network: a request is sent whatever the browser says, because the mock needs no network | MIT | inside the 5 line as usual; it names the React versions it accepts | SWR; state and effects of React by hand |
 | `@radix-ui/react-dialog` | 1.3.2 | the chat panel of a narrow screen and the panel of the demo controls: the focus kept inside the panel, Escape, the focus put back on the button that opened it, the rest of the page out of reach and not scrolling. Used only in `components/ui/side-panel.tsx` | MIT | read the release notes of every version in between, then run the tests in `app/cases` and the end-to-end tests; it brings 23 packages of its own, 16 of them from Radix with exact versions | the `dialog` element of the browser; Ariakit; React Aria |
 | `better-auth` | 1.7.30 | sign-in: sessions in signed cookies with no database, the standard sign-in endpoints, the Microsoft sign-in through its built-in provider, the demo session through its `anonymous` plugin, the limit on sign-in requests, the browser client that the buttons call | MIT | this version is the one `PLAN.md` approves; another one is taken only by agreement, and only after the tests in `lib/auth` pass on it. A security fix is still taken at once | Auth.js (`next-auth`); MSAL for Node.js with session code of our own |
 
@@ -247,6 +247,41 @@ what it had to work around:
   it.
 - A save is not repeated by the library, and the page asks for none: a
   failure is shown with "Try again".
+
+What the code of the chat relies on:
+
+- The history has one reader, the provider `ChatSession`. A second
+  reader in the chat itself would ask for the history again every time
+  the chat panel opens.
+- Nothing is written into the cached history. The exchanges of the page
+  are laid over it when the list is drawn, and the history is asked for
+  again when an exchange ends. So an answer for the history cannot wipe a
+  message, and none has to be cancelled.
+- After a reset the chat has to tell a history that was read before it
+  from one that was read after it. It compares the number of answers the
+  library has counted for the query (`dataUpdateCount`), not their
+  time: two answers can have the same time.
+- A request for the history belongs to the query and to every reader of
+  it, not to the answer that waits for it. So "Stop" does not cancel it:
+  the chat stops waiting, and the answer of the request is taken when it
+  comes.
+- A request for the history that fails keeps the old data and sets the
+  status of the query to `error`. After a 409 with `answer-exists`
+  the chat takes the answer from the history only when that status is
+  `success`.
+
+The chat brought no dependency. What a library could have done, the
+browser does:
+
+- the height of the message field is `field-sizing: content` of CSS. The
+  three browsers of the tests know it. A browser that does not shows a
+  field of one line that scrolls inside;
+- the copy of an answer is `navigator.clipboard.writeText()`. A page has
+  it only when it is served over HTTPS or from `localhost`; without it a
+  copy fails like one that the browser refuses;
+- the tooltip of the copy button is its `title`, which a browser shows to
+  the mouse and not to the keyboard;
+- the stream of an answer is read by the generated client.
 
 ## The API client and its generator
 
