@@ -1,14 +1,19 @@
 // @vitest-environment jsdom
 import { onlineManager } from "@tanstack/react-query";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getQueryClient } from "@/app/cases/query-client";
 import { QueryProvider } from "@/app/cases/query-provider";
 import { CaseHeader } from "@/features/case/case-header";
-import { type ApiClient, type Case, createApiClient } from "@/lib/api/client";
+import type { ApiClient, Case } from "@/lib/api/client";
 import { ApiClientProvider } from "@/lib/api/provider";
 import { DEMO_CASE } from "@/lib/demo-data/fixtures";
-import { MOCK_TIMING } from "@/lib/mock-api/mock-api";
+import {
+  problem,
+  server,
+  wait,
+  waitForTheMock,
+} from "@/lib/mock-api/component-test-kit";
 import { BASE_URL, openMock } from "@/lib/mock-api/test-kit";
 
 const LOADING = "Loading the case...";
@@ -35,56 +40,12 @@ function page(api: ApiClient, caseId: string) {
   );
 }
 
-// The query library tells React of an answer in a timer of its own.
-async function wait(ms = 0) {
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(ms);
-  });
-}
-
-// The query library sets its timer while the clock of the test runs the
-// timer of the mock, and such a timer is due 1 ms later.
-async function waitForTheMock() {
-  await wait(MOCK_TIMING.answerMs);
-  await wait(1);
-}
-
 function heading(): HTMLElement {
   return screen.getByRole("heading", { level: 1 });
 }
 
-// A server that answers when the test says so.
-function server() {
-  const requests: Request[] = [];
-  const answers: ((answer: Response | Error) => void)[] = [];
-  const api = createApiClient({
-    baseUrl: BASE_URL,
-    transport: (request) => {
-      requests.push(request);
-      return new Promise<Response>((resolve, reject) => {
-        answers.push((answer) => {
-          if (answer instanceof Error) reject(answer);
-          else resolve(answer);
-        });
-      });
-    },
-  });
-  const answer = async (given: Response | Error) => {
-    answers.shift()?.(given);
-    await wait();
-  };
-  return { api, requests, answer };
-}
-
 function found(data: Case): Response {
   return Response.json(data);
-}
-
-function problem(status: number): Response {
-  return Response.json(
-    { title: "A problem", status, code: "problem" },
-    { status, headers: { "content-type": "application/problem+json" } },
-  );
 }
 
 describe("with the mock of the demo behind the API client", () => {
@@ -116,6 +77,30 @@ describe("with the mock of the demo behind the API client", () => {
     expect(heading()).toHaveTextContent("Case");
     expect(screen.queryByText(LOADING)).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("the slot beside the name of the client", () => {
+  it("shows what the page puts into it, and nothing in its place when the page puts nothing", async () => {
+    const { api } = openMock();
+    const filled = render(
+      <QueryProvider>
+        <ApiClientProvider client={api}>
+          <CaseHeader caseId="demo" progress={<p>2 of 6 decided</p>} />
+        </ApiClientProvider>
+      </QueryProvider>,
+    );
+    await waitForTheMock();
+    const inTheSlot = screen.getByText("2 of 6 decided");
+    const besideTheName = inTheSlot.parentElement?.contains(heading());
+    filled.unmount();
+
+    render(page(api, "demo"));
+    await waitForTheMock();
+
+    expect(besideTheName).toBe(true);
+    expect(heading()).toHaveTextContent(DEMO_CASE.clientName);
+    expect(screen.queryByText("2 of 6 decided")).toBeNull();
   });
 });
 

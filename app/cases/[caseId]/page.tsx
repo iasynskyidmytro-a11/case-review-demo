@@ -6,6 +6,7 @@ import { Brand } from "@/components/ui/brand";
 import { CaseHeader } from "@/features/case/case-header";
 import { Chat } from "@/features/chat/chat";
 import { ReviewPoints } from "@/features/review-points/review-points";
+import { ReviewProgress } from "@/features/review-points/review-progress";
 import { SessionEnd } from "@/features/sign-in/session-end";
 import { SignedInUser } from "@/features/sign-in/signed-in-user";
 import { currentSession } from "@/lib/auth/session";
@@ -44,7 +45,10 @@ export default async function CasePage({
             </div>
             <div className="px-4 pt-4 lg:px-6">
               <div className="rounded-xl border border-line bg-surface px-5 py-4 shadow-xs">
-                <CaseHeader caseId={caseId} />
+                <CaseHeader
+                  caseId={caseId}
+                  progress={<ReviewProgress caseId={caseId} />}
+                />
               </div>
             </div>
           </header>
