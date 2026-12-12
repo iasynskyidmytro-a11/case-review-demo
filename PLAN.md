@@ -13,7 +13,7 @@ passed CI.
 
 ## What it shows
 
-| Skill | Where to look |
+| Engineering practice | Where to look |
 |---|---|
 | A typed client generated from an OpenAPI spec | `openapi/case-review.yaml` -> Orval -> the client in `lib/api/generated`, used through `lib/api`; CI fails when the generated client is stale |
 | Building against a mock of the API | the mock is written from the same spec, and a contract test checks every answer of it against the spec; one setting points the client at a real server instead |
@@ -50,7 +50,7 @@ passed CI.
 | A database or any other permanent storage on the server | nothing to keep for long: the session is a signed cookie, the demo data lives in the browser of the visitor. The sign-in library does keep records in the memory of the server process - see "Sign-in" |
 | Dark theme, translations | one plain light theme, English, Australian date and money formats |
 | Single-key shortcuts | they need a way to switch them off or remap them (WCAG 2.1.4), which means a settings screen |
-| A screen-reader audit | not claimed; the README says what was checked and how |
+| A screen-reader audit | not claimed; `docs/TESTING.md` says what the accessibility checks cover |
 
 ## Screens
 
@@ -60,7 +60,8 @@ passed CI.
    memory; the id of the Microsoft account, in that memory; the address and
    the browser of a demo session as well; nothing is stored for good.
 2. `/cases/[caseId]` - header (client, year, progress), the review points, the
-   chat beside them, the demo controls in a panel.
+   chat beside them, the demo controls in a panel. Only the demo case
+   exists: another case id answers 404.
 3. `/` redirects to the demo case. Not-found and error pages.
 
 ## Sign-in
@@ -87,6 +88,14 @@ passed CI.
   sign-in page. After that moment the mock stores nothing.
 - The demo-user entry is switched by a setting that the server checks. When
   it is off, the address that creates a demo session does not exist.
+- A sign-in that is running is shown, and another press does nothing until
+  it has ended. A sign-in that did not work leads back to the sign-in page
+  with a plain message - cancelled at Microsoft, too many attempts, or a
+  failure - and the visitor can try again at once. A sign-out that did not
+  work changes nothing.
+- The case page shows the name of the user and "Sign out". An account with
+  no name is shown as "Signed-in user". No email address and no id is
+  shown.
 - Secrets live in the settings of the host, never in the code.
 
 How it is built:
@@ -135,6 +144,11 @@ Known limits, accepted for a demo:
 - One session cannot be ended early from the server. A copy of the session
   cookie made before signing out stays valid until its 24 hours are over.
 - The rate limit counts on each copy of the app separately.
+- The rate limit lets three sign-in requests through from one address in
+  ten seconds. It counts by the address of the visitor, so it works as
+  meant only when `TRUSTED_IP_HEADER` names the header the host really
+  sets. Requests with no usable address are not let off: they all share one
+  counter.
 - Two different Microsoft accounts with the same email address: the second
   one can be refused (`account_not_linked`).
 - The administrators of another organisation can forbid its people to sign
@@ -149,6 +163,37 @@ trusts; HTTPS and the cookie attributes in production; a real Microsoft
 sign-in on the deployed app; that the host builds and runs the app on the
 Node.js line the project fixes; that a server with a wrong setting does not
 start there.
+
+## Case header
+
+The header of the case page shows what `GET /cases/{caseId}` answers with.
+
+- The name of the client is the main heading of the page. The financial
+  year is shown with its dates, as the spec defines it: 2025 is 1 July 2024
+  to 30 June 2025.
+- Until the answer comes the heading reads "Case", and a status line says
+  that the case is loading. The server sends the page in this state: in the
+  demo the mock answers in the browser only.
+- A case the API does not have is said in words. A 404 is an answer and not
+  a failure, so there is no button to ask again. The same holds for the
+  list of review points and for the history of the chat.
+- Every other status, one the spec does not name among them, and a request
+  that got no answer are a failure. It is shown at once, with "Try again",
+  and is not asked again by itself.
+- "Try again" stays in its place, inactive, while the case is asked for
+  again, so the keyboard focus is not lost. A failure that comes back is
+  announced again. When the case comes, the button goes and the focus moves
+  to the heading, unless the user has moved it to another control in the
+  meantime. The page is not scrolled to the heading.
+- Only the answer to that button moves the focus. A request the page
+  repeats by itself keeps the case on the screen while it runs and when it
+  fails, and moves no focus.
+- The request carries the id of the route, and it is cancelled when the
+  header leaves the page before the answer.
+- The failure and the case that was not found are announced as alerts, the
+  loading as a status.
+- The header has a place beside the name of the client and does not know
+  what the page puts there: the progress count stands in it.
 
 ## Screen sizes
 
@@ -169,6 +214,10 @@ Built for a desk, where the app often shares the screen with Excel.
   would take most of the screen.
 - The two columns start at 64rem, which is 1024 px at the usual text size
   of a browser.
+- The chat panel takes the whole width on a phone and stands at the right
+  edge of a wider screen. Escape, "Close" and a press beside the panel
+  close it. A panel that is open when the screen gets wide goes, and does
+  not come back by itself when the screen is narrow again.
 - Controls are at least 24 x 24 CSS px; a state is never shown by colour
   alone; `prefers-reduced-motion` is respected. So far nothing moves: the
   chat panel appears and goes at once.
@@ -245,6 +294,7 @@ top, and under it a quiet working surface of white panels on light grey.
   card takes it. Its text on its surface has a contrast of 4.9 to 1.
 - System fonts. A card has corners of 12 px, a button of 8 px. An active
   button shows the pointer, an inactive one shows that it cannot be pressed.
+- The focus ring is navy on a light surface and white on the navy bar.
 - No gradients, no heavy shadows, no animation for decoration.
 - The muted text is for the white surface only: on the grey page its
   contrast is 4.2 to 1, under the 4.5 that WCAG AA asks for.
@@ -330,12 +380,12 @@ the order and the content of the events.
 | The mock can make the next chat answer fail, as it can the next save, and the demo controls have a switch for each | the error event of the answer stream is tested through the real mock, and a visitor can see an answer that fails and its "Try again" |
 | Better Auth without a database, set up as "Sign-in" describes | it meets what this plan asks of sign-in with its own settings, and no database is needed for this |
 | A demo-user entry beside the Microsoft sign-in | some organisations do not let their people sign in to unknown apps; a visitor must always get in |
-| Libraries that shape the architecture sit behind one module of ours: sign-in, the API client together with its reader of the answer stream, the demo data storage. Radix is used through our own interface components. The queries and the mutations of TanStack Query are in the hooks of a feature; a component may manage the cache through `useQueryClient` itself. React and Tailwind are used directly | replacing one of them changes one module, and nothing is wrapped for the sake of wrapping |
-| Demo-only parts (the mock, the demo controls, the demo-user entry) live in their own folders and are switched by configuration | they can be removed without touching the screens |
+| Libraries that shape the architecture sit behind one module of ours each: sign-in, the API client together with its reader of the answer stream, the demo data storage. Other libraries are not wrapped for the sake of wrapping; `AGENTS.md`, "Architecture", says how each of them is used | replacing one of them changes one module, and nothing is wrapped for the sake of wrapping |
+| Demo-only parts (the mock, the demo controls, the demo-user entry) live in their own folders and are switched by configuration | removing one changes only the places in `app/` that put a page together, the sign-in screen among them, and no independent feature |
 | Pinned versions of supported releases that have been out for a while; the lockfile is committed, the Node version is fixed, CI runs `npm audit` | fewer surprises than with the newest ones, and a known state to return to |
 | Nothing host-specific in the code, and a trial deploy in stage 1 | the host can be changed without a rewrite, and a problem with sign-in on the host shows early |
 | A small, real set-up for the AI agent in the repository | it is how the project is built, so it is shown as it is: rules, commands and checks, nothing staged for show |
-| Every numbered stage is built in a branch of its own and goes into `main` through one pull request. A large stage is split into small tasks, done one after another in that branch and committed after the review of the whole stage. The merge waits for a green CI run and for the owner | `main` always holds a state that has passed the checks, and a stage can be read and reviewed as one piece |
+| Every numbered stage is built in a branch of its own, in small tasks, and goes into `main` through one pull request that waits for a green CI run and for the owner. The steps are in `AGENTS.md`, "How the work goes" | `main` always holds a state that has passed the checks, and a stage can be read and reviewed as one piece |
 | MIT licence | a demo is meant to be read and reused |
 
 ## Stages
@@ -348,44 +398,33 @@ not the first.
 | 1. Foundation | the hands-on check of sign-in is done; the rules file and the commands for the agent are in place; the spec is written and linted; the client is generated; the mock answers every request and passes the contract test; both sign-in entries and the protected pages work; the case page skeleton reads real data from the mock; CI is green; a trial deploy runs on the host |
 | 2. Review points | accept, reject, undo, filter, progress, loading / error / retry, the demo controls; component tests; the Review end-to-end flow; the list works with the keyboard |
 | 3. Chat | history, streamed answer, Stop, Retry, errors, the history kept across a reload; the history, the draft and a running answer kept when the chat panel is closed and when the width crosses 1024 px; tests; the chat panel on narrow screens |
-| 4. Final pass | both end-to-end flows pass, the Review flow as stage 2 wrote it and not written again; the axe check; the screen sizes; an error page and a not-found page of our own; README with screenshots and measured load numbers; the final deploy |
+| 4. Final pass | both end-to-end flows pass, the Review flow as stage 2 wrote it and not written again; the axe check; the screen sizes, among them the wrap of an answer with phrases at 390 px, where the comma after a phrase starts a line; an error page and a not-found page of our own; README with measured load numbers; the final deploy |
 
-Done so far in stage 1: stage 1.1, the project scaffold with lint, the type
-check and the build; stage 1.2, the hands-on check of sign-in with a personal
-and a work Microsoft account; stage 1.3, the engineering tooling: the test
-tools, CI and the commands for the agent; stage 1.4, sign-in: both entries,
-the session check on the case page and sign-out, checked by hand on a local
-run with a personal Microsoft account, a work one and one that has no email
-address; stage 1.5, the API contract: the spec with its lint, the generated
-client behind `lib/api` with the check that it is current, and the TanStack
-Query provider around the case pages; stage 1.6, the mock of the API: the
-starting set, the demo data in the session storage, all eight requests with
-the answer stream, reset, slow requests and a save that fails, the end of a
-session in the page, and the contract test; stage 1.7, the case page
-skeleton, in four tasks: the API client of the page, with the mock behind
-it unless `API_BASE_URL` is set, and the end of a session on every state of
-the page; the header of the case, which asks the API for the client and the
-financial year and has its loading, error and not-found states; the layout,
-two columns from 1024 px and below that one column with the chat as a
-panel, with a placeholder for the review points and for the chat; and the
-tests of all of it in three browsers, with the look described under "Look"
-and a message with "Try again" and "Sign out" for a browser that refuses
-the session storage. The case page was checked by hand in Chrome, by the
-steps in the README, when it had its header and its layout and no review
-points yet; the README names what that check did not show.
+The sub-stages of stage 1:
 
-Stage 1.8, the trial deploy, is put off: there is no account at a host yet.
-The owner decides when it is taken up again. Stage 2 is done and stage 3 is
-built meanwhile, and stage 1 stays open until that deploy runs. The risks of a public deploy were
-looked into before stage 2, with nothing deployed, by reading the code of
-the sign-in library and the documents of hosts: nothing in the code stands
-in the way. A session, and a sign-in that is under way, live in encrypted
-cookies and do not depend on one server process. What only a real deploy can
-show is listed under "Sign-in", as still to check.
+| Sub-stage | State |
+|---|---|
+| 1.1 The project scaffold, with lint, the type check and the build | done |
+| 1.2 The hands-on check of sign-in with a personal and a work Microsoft account | done |
+| 1.3 The engineering tooling: the test tools, CI and the commands for the agent | done |
+| 1.4 Sign-in: both entries, the session check on the case page and sign-out | done |
+| 1.5 The API contract: the spec with its lint, the generated client behind `lib/api` with the check that it is current, and the TanStack Query provider around the case pages | done |
+| 1.6 The mock of the API: the starting set, the demo data in the session storage, all eight requests with the answer stream, reset, slow requests and a save that fails, the end of a session in the page, and the contract test | done |
+| 1.7 The case page skeleton: the API client of the page, with the mock behind it unless `API_BASE_URL` is set; the header of the case; the layout; a message with "Try again" and "Sign out" for a browser that refuses the session storage | done |
+| 1.8 The trial deploy | put off |
+
+Stages 2 and 3 are done; their tasks are below. Stage 1.8, the trial deploy,
+is put off: there is no account at a host yet. The owner decides when it is
+taken up again, and stage 1 stays open until that deploy runs. The risks of
+a public deploy were looked into with nothing deployed, by reading the code
+of the sign-in library and the documents of hosts: nothing in the code
+stands in the way. A session, and a sign-in that is under way, live in
+encrypted cookies and do not depend on one server process. What only a real
+deploy can show is listed under "Sign-in", as still to check.
 
 Microsoft sign-in needs an app registration in Microsoft Entra, and it exists.
-The sign-in is checked by hand, by the steps in the README: an automated test
-cannot sign in to a real Microsoft account.
+The sign-in is checked by hand, by the steps in `docs/TESTING.md`: an
+automated test cannot sign in to a real Microsoft account.
 
 The two end-to-end flows, each with the axe check on its page:
 
@@ -491,6 +530,9 @@ Done when:
   names the point;
 - the note cannot be longer than 500 characters, an empty one is not sent,
   and no note is sent with an accepted decision;
+- the characters of a note are counted as the API counts them, so an emoji
+  is one, and a note is sent without the spaces around it;
+- the announcement of a save that worked says how many points are decided;
 - the field of the note has the line of a text field, described under
   "Look".
 
@@ -526,7 +568,8 @@ Done when:
   shown as it was before the save;
 - the list is asked for once, however many parts of the page read it;
 - while the list is loading or could not be loaded the header has no count:
-  the list says its state once.
+  the list says its state once;
+- a case with no points has no count either.
 
 Tests: component tests of the three choices, the counts, the messages and
 the focus; of the count after a decision, after a failure and after Undo; of
@@ -594,8 +637,9 @@ Done when:
 - a reload in the flow keeps the decisions;
 - the end-to-end test of the session stores its decision with a press, not
   by writing into the session storage;
-- `README.md` and `docs/DEPENDENCIES.md` say what the stage built, how it
-  was tested and what was not checked;
+- the documents say what the stage built, how it is tested and what is not
+  checked, each in the document that holds it by `AGENTS.md`,
+  "Documentation";
 - the app builds with no settings in a clean copy of the repository.
 
 The full run of every check is made once, when the stage is finished, by
@@ -604,8 +648,8 @@ not repeat that run. There is no round of planted defects in this stage.
 
 ## Stage 3: the tasks
 
-Stage 3 is built in the branch `feature/3-chat`, in the tasks below, one
-after another.
+Stage 3 is done: its seven tasks are in `main`. What was decided for them
+still holds, and a later change is checked against it.
 
 | Task | State |
 |---|---|
@@ -711,6 +755,7 @@ Done when:
 - loading, a failure with "Try again", a history with no messages and a
   case the API does not have each have a state of their own; an answer
   with the success status and no list in it is a failure;
+- the message field is there once the history is;
 - the request is cancelled when the page is left; a failure is shown at
   once and is not asked again by itself;
 - "Try again" keeps the focus while it asks; when its answer comes the
@@ -969,8 +1014,9 @@ Done when:
   inside a text, the copy button and the message of a refused copy. In a
   low window the message field and its button can still be reached;
 - a reload in the flow keeps the history;
-- `README.md` and `docs/DEPENDENCIES.md` say what the stage built, how it
-  was tested and what was not checked, and "Look" describes the chat;
+- the documents say what the stage built, how it is tested and what is not
+  checked, each in the document that holds it by `AGENTS.md`,
+  "Documentation", and "Look" describes the chat;
 - the app builds with no settings in a clean copy of the repository.
 
 The full run of every check is made once, when the stage is finished, by

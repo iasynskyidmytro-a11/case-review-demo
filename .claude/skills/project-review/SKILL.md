@@ -27,6 +27,10 @@ edit, format, stage, commit or push anything, even when a fix is obvious.
    - Tests: a behaviour that changed and has no test, a test that cannot
      fail, a test that replaces our own module with a stub, a check that was
      weakened or switched off.
+   - Documents, by `AGENTS.md`, "Documentation": a fact described in
+     detail in two places, a statement that is no longer true, a catalogue
+     of automated tests or a retelling of the code, a requirement, decision
+     or limit that the change brings and no document holds.
    - Changes nobody asked for: files or lines that are outside the task.
    - Ready to commit: yes or no, and what stands in the way.
 

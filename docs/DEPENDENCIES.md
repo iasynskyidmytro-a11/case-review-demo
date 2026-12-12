@@ -41,7 +41,7 @@ CI, has no such cache.
 | `next` | 16.4.6 | the framework: routing, rendering on the server, the build | MIT | together with `@next/eslint-plugin-next`, the same version | React Router in framework mode; Vite if no server is needed |
 | `react` | 19.3.1 | the interface library | MIT | together with `react-dom`, the same version; `next` names the React versions it accepts | nothing without rewriting the screens |
 | `react-dom` | 19.3.1 | renders React on the server and in the browser | MIT | together with `react` | nothing, it belongs to React |
-| `@tanstack/react-query` | 5.108.4 | the cache of API answers in the browser: loading and error states, a change shown at once and rolled back on failure. Its provider is around the case pages; the header of a case, the list of review points and the history of the chat are its queries, and a decision is saved as a mutation. The answer stream of the chat is not a mutation: a plain function reads it. Its own repeats of a failed query are switched off: a failure is shown at once, with a button to try again. So is its wait for the network: a request is sent whatever the browser says, because the mock needs no network | MIT | inside the 5 line as usual; it names the React versions it accepts | SWR; state and effects of React by hand |
+| `@tanstack/react-query` | 5.108.4 | the cache of API answers in the browser: loading and error states, a change shown at once and rolled back on failure. Its own repeats of a failed query and its wait for the network are switched off; `PLAN.md`, "Decisions", says why | MIT | inside the 5 line as usual; it names the React versions it accepts | SWR; state and effects of React by hand |
 | `@radix-ui/react-dialog` | 1.3.2 | the chat panel of a narrow screen and the panel of the demo controls: the focus kept inside the panel, Escape, the focus put back on the button that opened it, the rest of the page out of reach and not scrolling. Used only in `components/ui/side-panel.tsx` | MIT | read the release notes of every version in between, then run the tests in `app/cases` and the end-to-end tests; it brings 23 packages of its own, 16 of them from Radix with exact versions | the `dialog` element of the browser; Ariakit; React Aria |
 | `better-auth` | 1.7.30 | sign-in: sessions in signed cookies with no database, the standard sign-in endpoints, the Microsoft sign-in through its built-in provider, the demo session through its `anonymous` plugin, the limit on sign-in requests, the browser client that the buttons call | MIT | this version is the one `PLAN.md` approves; another one is taken only by agreement, and only after the tests in `lib/auth` pass on it. A security fix is still taken at once | Auth.js (`next-auth`); MSAL for Node.js with session code of our own |
 
@@ -177,10 +177,10 @@ pinned to a commit, and a comment beside it names the release.
 
 ## The panel over the page
 
-`@radix-ui/react-dialog` is the first Radix primitive of the project. It is
-used through our own component, `components/ui/side-panel.tsx`, and nowhere
-else; a screen does not import it. Two panels are made of it: the chat of a
-narrow screen and the demo controls.
+`@radix-ui/react-dialog` is used through our own component,
+`components/ui/side-panel.tsx`, and nowhere else; a screen does not import
+it. Two panels are made of it: the chat of a narrow screen and the demo
+controls.
 
 - Why a library: keeping the focus inside a panel, Escape, the return of
   the focus and a page that does not scroll behind are behaviour that is
@@ -222,8 +222,7 @@ what it had to work around:
 
 - A decision that is being saved is not written into the cached list. The
   page lays the pending save over the list when it draws: the hook of a
-  card for its own save, `useMutationState` for the counts. So a failure
-  needs no rollback, and an answer for the list cannot wipe a save.
+  card gives its own save, `useMutationState` the saves for the counts.
 - `onSuccess` of a save runs while the library still counts the save as
   pending. The cached list is written there, and the focus is moved there,
   before the page is drawn again.
@@ -234,8 +233,9 @@ what it had to work around:
   asks for the list again, or a reset of the demo, which had sent that
   request, would leave the old decisions on the screen.
 - A card keeps the state of its save in its own hook, so a card that is
-  made anew loses it. The cards are made anew when a reset is sent, not
-  when it is done: a save that starts while the reset runs is then kept.
+  made anew loses it. That is why the cards start again when a reset is
+  sent and not when it is done: see
+  [ARCHITECTURE.md](ARCHITECTURE.md#a-reset-of-the-demo).
 - A new reader of an answer that the library holds asks for it again, as
   long as the answer counts as old - and here it always does. A part of
   the page that comes when the list is already there therefore reads it
@@ -270,7 +270,7 @@ What the code of the chat relies on:
   the chat takes the answer from the history only when that status is
   `success`.
 
-The chat brought no dependency. What a library could have done, the
+The chat has no dependency of its own. What a library could have done, the
 browser does:
 
 - the height of the message field is `field-sizing: content` of CSS. The
@@ -339,7 +339,8 @@ Limits of the generated client, which the code that calls it has to know:
   content type. A body that is not valid JSON, such as the error page of a
   proxy, makes it throw a `SyntaxError`.
 - A stream request does not throw there. With an error status it gives a
-  result whose `data` is the text of the body, though the type calls it a
+  result whose `data` is the parsed body when the answer is JSON, and the
+  text of the body when it is not, though the type always calls it a
   problem. With a success status and a content type other than
   `text/event-stream` it gives a stream that ends at once with no event,
   which a caller sees as an end without `done`.
@@ -403,7 +404,7 @@ peer warnings and `npm ls` ends with an error. So ESLint 10 runs with the
 plugins that support it, and Biome does the accessibility rules, the JSX
 rules and the formatting.
 
-Checked on 2026-12-10 with 29 planted problems: the two tools found all 29,
+The split was checked with 29 planted problems: the two tools found all 29,
 and no problem was reported by both.
 
 ### Known limits
