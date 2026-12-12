@@ -1,8 +1,14 @@
 "use client";
 
 import { type ReactNode, useMemo } from "react";
+import { AnswerPrompts } from "@/features/chat/answer-prompts";
 import { createApiClient } from "@/lib/api/client";
 import { ApiClientProvider } from "@/lib/api/provider";
+import {
+  DEFAULT_CHAT_ANSWER,
+  promptsIn,
+  speakersIn,
+} from "@/lib/demo-data/fixtures";
 import { MockApiProvider } from "@/lib/mock-api/provider";
 
 function ServerApiProvider({
@@ -30,7 +36,13 @@ export function ApiProvider({
   if (apiBaseUrl === undefined) {
     return (
       <MockApiProvider sessionMark={sessionMark} signedInUser={signedInUser}>
-        {children}
+        <AnswerPrompts
+          of={promptsIn}
+          speakersOf={speakersIn}
+          greeting={DEFAULT_CHAT_ANSWER}
+        >
+          {children}
+        </AnswerPrompts>
       </MockApiProvider>
     );
   }
