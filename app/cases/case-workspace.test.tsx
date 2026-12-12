@@ -1,44 +1,14 @@
 // @vitest-environment jsdom
-import { act, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { CaseWorkspace } from "@/app/cases/case-workspace";
+import { screenThatIs } from "@/app/cases/screen-test-kit";
 import { InPaneHeader } from "@/components/ui/pane-header";
 
 const REVIEW_POINTS = { name: "Review points" };
 const CHAT = { name: "Chat" };
 const OPEN_CHAT = { name: "Open chat" };
-
-// jsdom has no `matchMedia`. This one answers the one question the
-// workspace asks, and tells it when the answer changes.
-function screenThatIs(width: "wide" | "narrow") {
-  let wide = width === "wide";
-  const asked = new Set<string>();
-  const listeners = new Set<() => void>();
-  vi.stubGlobal("matchMedia", (query: string) => {
-    asked.add(query);
-    return {
-      get matches() {
-        return wide;
-      },
-      addEventListener: (_event: string, listener: () => void) => {
-        listeners.add(listener);
-      },
-      removeEventListener: (_event: string, listener: () => void) => {
-        listeners.delete(listener);
-      },
-    };
-  });
-  return {
-    asked,
-    become(next: "wide" | "narrow") {
-      wide = next === "wide";
-      act(() => {
-        for (const listener of listeners) listener();
-      });
-    },
-  };
-}
 
 function show() {
   return render(
