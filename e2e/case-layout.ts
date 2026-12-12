@@ -1,18 +1,10 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { type Axe, sidewaysScroll } from "./case-page";
 
 const WIDTHS = [1440, 1280, 1024, 960, 768, 390, 320];
 const TWO_COLUMNS_FROM = 1024;
 const HEIGHT = 768;
 
-function sidewaysScroll(page: Page): Promise<number> {
-  return page.evaluate(
-    () =>
-      document.documentElement.scrollWidth -
-      document.documentElement.clientWidth,
-  );
-}
-
-// The part of a column under its heading: the one that scrolls.
 function bodyOf(region: Locator): Locator {
   return region.locator("> div").nth(1);
 }
@@ -35,10 +27,6 @@ async function scrollOf(body: Locator) {
   }));
 }
 
-type Axe = (page: Page, name: string) => Promise<unknown[]>;
-
-// Runs inside the one test that is signed in: a second sign-in would go over
-// the limit of the server.
 export async function checkCaseLayout(page: Page, axe: Axe): Promise<void> {
   const header = page.getByRole("banner");
   const reviewPoints = page.getByRole("region", { name: "Review points" });
@@ -69,8 +57,6 @@ export async function checkCaseLayout(page: Page, axe: Axe): Promise<void> {
       } else {
         await expect(chat).toBeHidden();
         await expect(openChat).toBeVisible();
-        // The one column takes all the width that the padding of the working
-        // area leaves, and the working area takes the page.
         const room = await page.getByRole("main").evaluate((main) => {
           const style = getComputedStyle(main);
           const left = Number.parseFloat(style.paddingLeft);
@@ -199,8 +185,11 @@ export async function checkCaseLayout(page: Page, axe: Axe): Promise<void> {
     await expect(page.getByText("The chat is not built yet.")).toHaveCount(1);
     const left = await page.evaluate(() => ({
       panels: document.querySelectorAll("[role=dialog]").length,
-      outOfReach: document.querySelectorAll("[aria-hidden=true], [inert]")
-        .length,
+      // Not a picture: the one beside a text that says the same is hidden
+      // from assistive technology on purpose.
+      outOfReach: document.querySelectorAll(
+        ":not(svg)[aria-hidden=true], [inert]",
+      ).length,
       scrollLocked: document.body.hasAttribute("data-scroll-locked"),
       pointerEvents: getComputedStyle(document.body).pointerEvents,
       // The button that opened the panel is not shown on a wide screen, so

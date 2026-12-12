@@ -268,7 +268,6 @@ describe("a problem", () => {
   });
 });
 
-// The mock checks requests by hand; the schemas of the spec must agree.
 describe("the checks of the mock agree with the schemas of the spec", () => {
   const isRefused = async (method: string, path: string, body?: unknown) => {
     const { request, response } = await exchange(

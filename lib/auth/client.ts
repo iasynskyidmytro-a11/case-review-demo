@@ -36,7 +36,6 @@ async function failureOf(
 // memory of the page.
 
 export function signInWithMicrosoft(): Promise<SignInFailure | null> {
-  // The library itself sends the browser on to Microsoft.
   return failureOf(() =>
     getClient().signIn.social({
       provider: "microsoft",

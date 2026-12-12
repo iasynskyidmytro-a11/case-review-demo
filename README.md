@@ -6,11 +6,12 @@ A small demo of one screen from an accounting workflow: an accountant opens
 a case, goes through the review points the system raised, accepts or rejects
 each suggested next step, and asks questions in a chat beside the list.
 
-The screen itself is not built yet. The case page has the bar of the app,
-the header of the case and its layout, with a placeholder where the review
-points and the chat will be. Under them the repository holds the project
-scaffold, the sign-in, the API contract with its generated client and the
-mock of the API; see [Current status](#current-status).
+The review points are built: the list, the decisions with their failures,
+the filter, the progress count and the demo controls. The chat is not built
+yet: its place on the case page holds one sentence. Under them the
+repository holds the project scaffold, the sign-in, the API contract with
+its generated client and the mock of the API; see
+[Current status](#current-status).
 
 ## Purpose
 
@@ -36,10 +37,10 @@ In place today:
 - Better Auth for sessions in cookies, with no database
 - An OpenAPI 3.1 spec, linted with Redocly CLI, and a typed `fetch` client
   that Orval generates from it
-- TanStack Query for the answers of the API in the browser; so far the
-  header of the case uses it
-- Radix Dialog for the chat panel of a narrow screen, behind a component
-  of our own
+- TanStack Query for the answers of the API in the browser: the header of
+  the case, the list of review points and the saving of a decision use it
+- Radix Dialog for the chat panel of a narrow screen and for the panel of
+  the demo controls, behind a component of our own
 - A mock of the API that runs in the browser, and a contract test that
   checks it against the spec with Ajv
 
@@ -160,9 +161,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 - A page that the browser brings back from its cache is loaded again, so
   the server checks its session.
 
-Not built yet: the review points and the chat of the case page. For now the
-page has the bar with the name of the user and "Sign out", the header of
-the case, and a placeholder in each of its two parts.
+Not built yet: the chat of the case page. Its place holds one sentence.
 
 Known limits, accepted for a demo:
 
@@ -265,8 +264,10 @@ if (result.status === 200) result.data.clientName;
 
 A part of a page takes its client from `useApiClient()` in
 `lib/api/provider.tsx`, and never makes one. The header of the case page
-sends the first request, `GET /cases/{caseId}`; see [Case page](#case-page).
-The Next.js server has no routes for these requests.
+sends `GET /cases/{caseId}`, the review points send the request for the
+list and the two requests of a decision, and the demo controls send
+`POST /demo/reset`; see [Case page](#case-page). The requests of the chat
+are not sent yet. The Next.js server has no routes for these requests.
 
 ### Who answers
 
@@ -387,9 +388,15 @@ const api = createApiClient({
   is cancelled, or the reader lets go of the stream - is not stored, and it
   can be asked for again by the id of the message.
 - `mock.failNextSave()` makes the next save or undo of a decision answer
-  500 and store nothing. `mock.failNextAnswer()` ends the next chat answer
-  with an `error` event after its first piece. The demo has no control for
-  the second one; the tests use it.
+  500 and store nothing; `mock.failNextSave(false)` takes back a failure
+  that still waits. `mock.failNextAnswer()` ends the next chat answer with
+  an `error` event after its first piece. The demo has no control for the
+  second one; the tests use it.
+- `mock.switches()` says whether the answers are slow and whether a failed
+  save waits. `mock.onSwitch(listener)` tells a listener when one of the
+  two changes, also when the failure has happened and turned itself off.
+  The demo controls read both through `useMockSwitches()` in
+  `lib/mock-api/switches.tsx`, which gives nothing when no mock answers.
 - The mock checks the ids and the bodies of its requests by hand, a few
   fields each, and answers 400 with what is wrong. An id is decoded first,
   as a server reads a path. The contract test compares these checks with
@@ -410,11 +417,11 @@ const api = createApiClient({
 
 ## Case page
 
-`/cases/demo` has its header and its layout so far; the review points and
-the chat are placeholders. The bar at the top holds the icon and the name
-of the app, and at the right the name of the user and "Sign out". Under it
-`CaseHeader` in `features/case` shows, in a white card, the case that
-`GET /cases/{caseId}` answers with.
+`/cases/demo` has its header, its layout, the review points and the demo
+controls; the chat is a placeholder. The bar at the top holds the icon and
+the name of the app, and at the right "Demo controls", the name of the user
+and "Sign out". Under it `CaseHeader` in `features/case` shows, in a white
+card, the case that `GET /cases/{caseId}` answers with.
 
 - The hook `useCase` in `features/case/use-case.ts` asks for the case
   through `useApiClient()` and TanStack Query. The id is the one of the
@@ -443,15 +450,146 @@ of the app, and at the right the name of the user and "Sign out". Under it
   fails, and moves no focus.
 - The messages are announced: the failure and the case that was not found
   as alerts, the loading as a status.
-- The progress count is not in the header yet. The API does not send it:
-  it is counted from the list of review points, and comes with that list.
+- The progress count stands beside the name of the client. The header has
+  a place for it and does not know what the page puts there; see
+  [Filter and progress](#filter-and-progress).
+
+### Review points
+
+`ReviewPoints` in `features/review-points` asks for
+`GET /cases/{caseId}/review-points` through `useApiClient()` and TanStack
+Query, and shows each point as a white card.
+
+- A point and a decision have the types of the generated client. The
+  feature has no models of its own.
+- A card has the title with the state of the decision beside it, what was
+  found and the suggested next step. On a light grey column at its right
+  stand the figure and the document it comes from, with its place when it
+  has one. The document is text, not a link.
+- An amount comes in cents and is shown in Australian dollars by
+  `Intl.NumberFormat`, as `$18,450.00`.
+- The state is said in words, with a small picture and a colour: "Open" in
+  amber, "Accepted" in green, "Rejected" in red.
+- A card goes by its own width, not by the width of the window. From 42rem
+  of card width the facts stand at the right; below that they are a band
+  across the card, and the state moves under the title.
+- Until the answer comes a status line says "Loading the review points...".
+- A failure is shown as "The review points could not be loaded." with "Try
+  again": any status but 200 and 404, a request that got no answer, and a
+  200 with no list in it.
+- A case with no points says "This case has no review points." A 404 says
+  "The review points of this case were not found." and has no button.
+- "Try again" keeps the focus while it asks. When its answer comes the
+  focus goes to the heading of the first point, or to the message that
+  stands in place of the list, unless the user has moved it. A request the
+  page repeats by itself keeps the list on the screen and moves no focus.
+- The list is asked for once, however many parts of the page read it.
+
+### Decisions
+
+An open point has "Accept" and "Reject"; a decided one has "Undo".
+
+- "Reject" opens a note in the card: optional, up to 500 characters, with
+  a count of them, and with "Reject" and "Cancel". "Cancel" and Escape
+  close it and give the focus back to "Reject".
+- The count is of characters as the API counts them, so an emoji is one.
+  A note is sent without the spaces around it, and an empty one is not
+  sent.
+- A decision is shown at once, before the answer. The page does not write
+  it into its copy of the list: it lays the save that is running over what
+  the API last said. So a failure needs no rollback of the list, and the
+  failure of one point cannot touch another.
+- While a save runs the card says "Saving...", and the buttons of that
+  point are inactive and keep the focus. A second press sends nothing.
+  Different points are saved side by side. A save is sent once: nothing
+  repeats it by itself.
+- When the answer comes the decision is written into the copy of the list.
+  A request for the list that is running at that moment is cancelled
+  first: its answer was asked for before the save and would put the old
+  state back. It is then asked for again, because whoever sent it still
+  needs the list.
+- A save that fails leaves the point as it was and says so on the card,
+  with "Try again", which sends the same decision with the same note, and
+  with "Dismiss". A failure is any status but 200 for a save and 204 for
+  an undo, and a request that got no answer.
+- A save that was cancelled, by a reset of the demo or by the end of the
+  session, is not a failure: the point goes back and nothing is said.
+- When the answer to Accept or Reject comes, the focus goes to the heading
+  of the next open point: the next one below, or else the first one above.
+  With none left it stays on the point. After Undo and after "Dismiss" it
+  goes to the heading of the point itself. It moves only when it was still
+  in the card of the save.
+- A save that worked is announced as a status, with the count: "Accepted:
+  ... 2 of 6 decided." A failure is an alert that names the point.
+
+### Filter and progress
+
+- "All", "Open" and "Decided", each with its count, stand in the row of
+  the heading "Review points", at the right; on a narrow screen in a row
+  of their own. They are radio buttons of the browser, so the arrow keys
+  move the choice. "All" at the start; the choice is not kept across a
+  reload.
+- The counts follow a decision at once and go back when the save fails.
+- A card that the filter does not show stays in the page, hidden, so a
+  note that is being written in it is kept. A point whose save is running
+  or has failed is shown under every filter until that is settled.
+- Under "Open" a point that was decided leaves the list when it is saved.
+  The focus is by then on the next open point, or on the message when none
+  is left. Under "Decided" a point whose decision was undone leaves the
+  same way.
+- A filter that shows nothing says "No open points. Every point is
+  decided." or "No decided points yet."
+- `ReviewProgress` shows "2 of 6 decided" with a small bar under the
+  words, in the header of the case. The page puts it there:
+  `features/case` imports nothing of `features/review-points`.
+- While the list is loading, could not be loaded or has no points there is
+  no count: the list says its state once.
+
+### Demo controls
+
+`DemoControls` in `features/demo-controls` is a button in the bar that
+opens a panel. It is there only when the mock answers: with `API_BASE_URL`
+set it shows nothing, and it needs no setting of its own.
+
+- "Reset demo" sends `POST /demo/reset`. Every point is open again and the
+  count is back at 0 of 6.
+- A reset cancels the saves that are running, with no error. It clears the
+  messages of saves that failed, with their "Try again", and a note that
+  is being written. The filter and the two switches stay as they are.
+- While it runs the panel says "Resetting...", then "The demo was reset."
+  or "The demo could not be reset. Try again.", and the button can be
+  pressed again. A page that could not ask for its data again after the
+  reset counts as a reset that did not work.
+- A reset that ends after its panel was closed is said all the same: a
+  status line outside the panel, for assistive technology, says "The demo
+  was reset." or "The demo could not be reset." The panel is not opened by
+  force. When it is opened again it shows how the reset ended, and it
+  forgets that when it is closed.
+- "Slow requests": every answer takes two seconds.
+- "Fail next save": the next Accept, Reject or Undo fails once, and the
+  switch turns itself off when that has happened. It can be switched off
+  before that.
+- The switches show what the mock does at that moment.
+- The cards start again when a reset is sent, because
+  `startNewDataEpoch()` in `lib/api/data-epoch.ts` changes a number they
+  take as their key. The list keeps its filter, and does not know that a
+  reset of the demo replaced the data.
+- A save that is started while a reset is still running, with its panel
+  closed, is a save on the new data. It keeps its "Saving...", its failure
+  and its place in the count, and it is not lost when the reset ends. That
+  is why the cards start again when the reset is sent and not when it is
+  done; a reset that then fails has cleared the notes all the same.
+- The panel is the `SidePanel` of the chat panel: Escape closes it and the
+  focus goes back to its button.
+- In the demo every tab has data of its own, in its own session storage. A
+  decision made in one tab does not come to another.
 
 ### Checking the case page by hand
 
 The tests cover these steps in three browsers; this list is for a person
-with a browser. It was gone through by hand on 2026-12-11, in Chrome, with
-the page in its present look. What that found, and the two things it did
-not show, are under the list. Run
+with a browser. It was gone through by hand on 2026-12-11, in Chrome, when
+the page had its header and its layout and no review points yet. What that
+found, and the two things it did not show, are under the list. Run
 `npm run dev`, or `npm run build` and `npm run start`, and open
 <http://localhost:3000> in a window at least 1100 px wide.
 
@@ -512,6 +650,41 @@ Not in this list, because a browser cannot be made to show it in a few
 minutes: the page that ends a session after 24 hours, and the error state
 of the case header.
 
+### Checking the review points by hand
+
+For a person with a browser, on the case page of a demo user:
+
+1. Press "Accept" on the first point. Expected: "Accepted" on the card,
+   "Undo" in place of the two buttons, "1 of 6 decided" in the header.
+2. Press "Reject" on the second point, write a note and press "Reject".
+   Expected: "Rejected" and the note on the card, "2 of 6 decided". Open a
+   note on another point and press Escape, then "Cancel": the note closes.
+3. Press "Undo" on the first point. Expected: "Open" again, "1 of 6
+   decided".
+4. Reload the page. Expected: the same decisions.
+5. Choose "Open", then "Decided", then "All". Expected: the open points,
+   the decided ones, all of them, with a count beside each choice. With no
+   decided point "Decided" says "No decided points yet."
+6. Open "Demo controls" and turn on "Slow requests". Close the panel and
+   accept a point. Expected: "Saving..." on the card for two seconds.
+7. Turn on "Fail next save" and accept a point. Expected: the point is open
+   again, the card says that the decision was not saved, and the count is
+   as before. "Try again" saves it. In the panel the switch is off.
+8. Press "Reset demo". Expected: "The demo was reset.", every point open,
+   "0 of 6 decided"; the filter and "Slow requests" are as they were.
+9. Open the case in a second tab. Expected: every point open there,
+   whatever was decided in the first tab.
+10. Go through steps 1 to 5 with the keyboard alone, at a width of 320 px,
+    and with the browser zoomed to 200%.
+
+The owner checked these by hand on 2026-12-11 and 2026-12-12, the decisions
+in Chrome: Accept, Reject, the note, Undo, the decisions kept across a
+reload, the filter, the progress count, the empty results, slow requests, a
+failed save with its rollback and "Try again", the reset, the narrow
+widths, and two tabs with data of their own. That was before this list was
+written, so it did not follow these steps one by one, and step 10 with the
+keyboard alone was not reported.
+
 ### Look
 
 One light theme: a navy bar with the icon and the name of the app, and under
@@ -533,6 +706,10 @@ direction and its colours.
 - `components/ui/pane.ts` holds the classes of a white panel with its
   heading row. The chat column and the chat panel of a narrow screen both
   use them.
+- `components/ui/error-message.tsx` is the red message that is an alert.
+- A state has three pairs of roles, each a colour with its surface:
+  `success`, `error`, and `attention`, the amber of a review point that
+  is still open. `line-field` is the line of a text field.
 - The focus ring is navy on a light surface and white on the navy bar.
 
 ### Layout
@@ -540,7 +717,7 @@ direction and its colours.
 `CaseWorkspace` in `app/cases/case-workspace.tsx` puts the two parts of the
 page under the header: "Review points" and "Chat". Each part is a named
 region with its heading. What is inside comes from `features/review-points`
-and `features/chat`, which hold one sentence each for now.
+and `features/chat`; the chat holds one sentence for now.
 
 - From 1024 px the parts are two columns, the review points on the left
   with about 65% of the width, the chat on the right with the rest. The
@@ -568,6 +745,11 @@ and `features/chat`, which hold one sentence each for now.
   cover over the page, no lock on its scrolling, no hold on the focus.
   "Open chat" is not shown on a wide screen, so the focus goes to the page
   itself and not to a control.
+- A part can put a control into the row of its heading, with
+  `InPaneHeader` of `components/ui/pane-header.tsx`. The filter of the
+  review points stands there, and its state stays in the list.
+- From 1024 px the column of the review points keeps 12 px free at its
+  right, so its scrollbar does not touch the cards.
 - The two columns start at 64rem, the `lg` of Tailwind: 1024 px at the
   usual text size of a browser, later with a larger one.
 - The server does not know the width. It sends both columns and the button,
@@ -611,9 +793,9 @@ own. Why there are two tools, and what each of them covers, is explained in
 
 ## Tests
 
-So far the tests cover the settings, sign-in, the pages behind it, the API
-client, the mock of the API and the header of the case page. The tests of
-each screen come with that screen.
+The tests cover the settings, sign-in, the pages behind it, the API client,
+the mock of the API, the header of the case page, the review points and the
+demo controls. The tests of the chat come with the chat.
 
 ### Unit and component tests
 
@@ -697,7 +879,7 @@ server:
   the panel is opened; the panel opened with the keyboard, the focus kept
   inside it, the rest of the page out of reach, Escape and "Close" with
   the focus back on "Open chat"; a panel left open when the screen gets
-  wide. `app/cases/case-workspace.server.test.tsx` - what the server
+  wide; a control that a part puts into the row of its heading. `app/cases/case-workspace.server.test.tsx` - what the server
   sends, in Node.js, where there is no window to ask for a width.
 - `features/case/case-header.test.tsx` - the header of the case with the
   real query client. With the real mock behind the API client: the loading
@@ -713,11 +895,66 @@ server:
   the page repeats by itself, which keeps the case on the screen while it
   runs and when it fails, and moves no focus, also after a try of the user
   that failed; "Try again" pressed while the browser says it has no
-  network, which still sends the request.
+  network, which still sends the request; the place beside the name of
+  the client, filled by the page and left empty.
 - `app/cases/api-provider.test.tsx` - who answers: with the address of an
-  API the requests go there with `fetch` and no demo data is opened; with
-  none the mock answers and no server is asked. And the real sign-out on
-  the page where the demo cannot start.
+  API the requests go there with `fetch`, no demo data is opened and the
+  page has no demo controls; with none the mock answers, no server is
+  asked and the controls are there. And the real sign-out on the page
+  where the demo cannot start.
+
+The tests of the review points and of the demo controls run the real query
+client, the real API client and the real mock, with the timers of the test
+tool in place of waiting. A small transport stands in for a server where
+the mock never gives the answer that is needed:
+
+- `features/review-points/review-points.test.tsx` - the list: the loading
+  line, then the six points in the order of the API; what a card shows; a
+  decision that is stored; the request, and its cancellation; a case with
+  no points; a case the API does not have; a failure in four forms, a 200
+  with no list among them; "Try again" and its focus; a request the page
+  repeats by itself.
+- `features/review-points/decisions.test.tsx` - Accept, shown at once and
+  then stored; Reject with a note, with none and with spaces only; the
+  limit of 500 characters, an emoji counted as one; "Cancel" and Escape;
+  Undo; a reload; the focus after a save: the next open point, the first
+  one above, the point itself, not a point that is still being saved, and
+  left alone when the user has moved it.
+- `features/review-points/decision-failures.test.tsx` - a save that fails,
+  with "Try again" and "Dismiss"; the statuses and the lost connection
+  that count as a failure; an undo that fails; two saves at the same
+  moment, with a failure and with none; a second press; a request for the
+  list that was sent before a save worked, dropped and asked for again; a
+  save cancelled by a reset and by the end of the session.
+- `features/review-points/filter.test.tsx` - the three choices and their
+  counts; a filter that shows nothing; a note kept in a card that is
+  hidden; the counts that follow a decision and go back; a point whose
+  save is running or has failed under a filter that does not show it; the
+  focus when a point leaves the list.
+- `features/review-points/review-progress.test.tsx` - the count while the
+  list loads, after a decision, after a failure and after Undo; no count
+  with no list; one request for the list.
+- `features/review-points/format-amount.test.ts` - cents as Australian
+  dollars.
+- `features/demo-controls/demo-controls.test.tsx` - the panel alone: no
+  panel when no mock answers; the three controls and the words beside
+  them; the keyboard; the switches and the mock; a failure that turns
+  itself off; the reset with its waiting, its failure and the next press;
+  a reset that ends after the panel was closed, done or not: said outside
+  the panel and shown when the panel is opened again.
+- `app/cases/demo-controls.test.tsx` - the controls with the list and the
+  count: a reset after several decisions, during a save and during a
+  request for the list; the cards started again, also by a reset that
+  could not be done; a save that is started while a reset is still
+  running, which keeps saving, shows its failure, does not undo the reset
+  and is not disturbed by an earlier save that the reset cancelled; slow
+  requests; one failed save with its rollback and "Try again". It is here
+  and not in a feature, because a feature does not import another.
+
+`lib/mock-api/component-test-kit.ts` and
+`features/review-points/test-kit.tsx` hold what these tests share. The
+arrow keys of the filter are the browser's own and jsdom does not have
+them: the end-to-end test presses them.
 
 The tests of the mock run the real mock over the session storage of jsdom,
 with the timers of the test tool in place of waiting:
@@ -731,7 +968,8 @@ with the timers of the test tool in place of waiting:
   leaves the data of a later session.
 - `lib/mock-api/mock-api.test.ts` - the eight requests through the
   generated client: the starting set; a decision stored, repeated, replaced
-  and undone; a save that fails once; slow requests; the chat with its
+  and undone; a save that fails once; slow requests; the state of the two
+  switches of the demo controls; the chat with its
   answer stream, a message sent twice, one id in capital and in small
   letters, an answer asked for again, an answer that fails; reset; a
   reload, also in the middle of an answer.
@@ -795,6 +1033,8 @@ Checks that were made once by hand and are not repeated by a test:
 - The defects of the next three entries were all planted again on
   2026-12-11, on the code of the case page as stage 1.7 leaves it. A later
   change to that code is not covered by them.
+- No defect was planted in the code of the review points and of the demo
+  controls: that round was left out of stage 2 on purpose.
 - Twelve defects were planted in the provider of the mock, one at a time:
   no `mock.close` at the end of the session, no `sessionHasEnded`, a fixed
   text in place of the mark, a new client at every render, the session
@@ -856,6 +1096,20 @@ npm run e2e:ui    # the same tests in the interactive mode of Playwright
   exist answered with 404, the sign-out, which removes that data, and the
   case page refused again. It is the only one: the server lets three sign-ins through
   from one address in ten seconds, and three browsers run.
+- The Review flow runs inside that test, in `e2e/case-review.ts`, with the
+  keyboard: Accept, with the focus on the next open point; Reject with a
+  note that is opened, closed with Escape and then written; the filter
+  moved with the arrow keys; the demo controls opened with Enter and
+  closed with Escape; a save that fails, is taken back and is saved by
+  "Try again"; Undo; a reload, which keeps the decisions; "Reset demo"; a
+  filter that shows nothing.
+- In that flow the axe check runs on an open note, on the open panel of
+  the demo controls, on a save that failed and on a filter that shows
+  nothing; the list itself is checked before it. With a note open nothing
+  scrolls sideways at 320 px and with the text at twice its size.
+- `e2e/case-page.ts` holds what the flows of the case page share. A flow
+  is a function that the signed-in test calls; the chat flow of stage 3 is
+  meant to be one more of them.
 - The layout is checked inside that test, in `e2e/case-layout.ts`: at
   1440, 1280, 1024, 960, 768, 390 and 320 px the two columns or the one,
   and no sideways scrolling; at 1366 x 768 two columns that scroll each by
@@ -869,9 +1123,7 @@ npm run e2e:ui    # the same tests in the interactive mode of Playwright
 - The demo data and the end of a session are checked inside that test too,
   in `e2e/case-session.ts`, in tabs and browser contexts that share its
   session:
-  - a reload keeps the demo data. The page has no control that stores a
-    decision yet, so the test writes one into the session storage in the
-    form the mock stores it;
+  - a reload keeps the demo data: the test accepts a point with a press;
   - another tab and another browser context have data of their own;
   - a browser that refuses the session storage gets the message with "Try
     again" and "Sign out", passes the axe check, and the demo starts once
@@ -961,6 +1213,12 @@ Done:
   1024 px, one column with the chat as a panel below that
 - a message with "Try again" and "Sign out" when the browser refuses the
   session storage
+- the review points of the case page: the list with its loading, empty,
+  error and not-found states; Accept, Reject with a note and Undo, shown
+  at once and taken back on a failure, with "Try again" and "Dismiss"; the
+  filter with its counts; the progress count in the header
+- the demo controls: a reset, slow requests and one failed save, in a
+  panel that is there only when the mock answers
 - two commands for the AI coding assistant in `.claude/skills/`:
   `/project-verify` runs the checks, `/project-review` reviews a change
   before it is committed
@@ -974,9 +1232,13 @@ Checked by hand on a local run:
 - a sign-in cancelled at Microsoft, and a return with the Back button of
   the browser
 - no email address and no id on the case page
-- the case page in its present look, on 2026-12-11 in Chrome, by the steps
-  under [Checking the case page by hand](#checking-the-case-page-by-hand),
-  but for the two things named there
+- the header and the layout of the case page, on 2026-12-11 in Chrome,
+  before the review points were built, by the steps under
+  [Checking the case page by hand](#checking-the-case-page-by-hand), but
+  for the two things named there
+- the review points and the demo controls, by the owner on 2026-12-11 and
+  2026-12-12: what was checked is under
+  [Checking the review points by hand](#checking-the-review-points-by-hand)
 
 Both pages were also checked at a width of 320 px and with the keyboard
 alone when the sign-in was built. They look different now: for the case
@@ -1002,11 +1264,15 @@ Not checked yet:
   in a browser at all: in the demo the mock does not fail this request, so
   the component tests show them, and a script saw the error state once
 - a touch screen and iOS Safari
+- the review points and the demo controls with a screen reader
+- the review points with the keyboard alone by a person: the end-to-end
+  test presses the keys and follows the focus
+- the error state of the list of review points by a person: the mock never
+  fails that request, so the component tests show it
 
 Not built yet, planned in [PLAN.md](PLAN.md):
 
-- the review points and the chat themselves: each is one sentence for now;
-  the progress count of the header comes with the review points
+- the chat: its place on the case page holds one sentence for now
 - an error page and a not-found page of our own: for now Next.js shows its
   own. They come with the final pass
 - a deployed version

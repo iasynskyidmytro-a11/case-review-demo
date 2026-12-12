@@ -5,12 +5,10 @@ import {
   type Page,
   test,
 } from "@playwright/test";
+import { type Axe, decided, stored } from "./case-page";
 
 const CASE = "/cases/demo";
-const KEY = "case-review-demo";
 const HOUR = 60 * 60 * 1000;
-
-type Stored = { session: string; decisions: Record<string, unknown> };
 
 function heading(page: Page) {
   return page.getByRole("heading", { level: 1, name: "Demo Joinery Pty Ltd" });
@@ -23,31 +21,14 @@ async function openCase(context: BrowserContext): Promise<Page> {
   return tab;
 }
 
-function stored(page: Page): Promise<Stored | null> {
-  return page.evaluate((key) => {
-    const value = sessionStorage.getItem(key);
-    return value === null ? null : (JSON.parse(value) as Stored);
-  }, KEY);
-}
-
-async function decided(page: Page): Promise<string[]> {
-  return Object.keys((await stored(page))?.decisions ?? {});
-}
-
-// The page has no control that stores a decision yet, so the test writes one
-// in the form the mock stores it.
-function decide(page: Page, pointId: string): Promise<void> {
-  return page.evaluate(
-    ([key, id]) => {
-      const data = JSON.parse(sessionStorage.getItem(key) ?? "") as Stored;
-      data.decisions[id] = {
-        outcome: "accepted",
-        decidedAt: new Date().toISOString(),
-      };
-      sessionStorage.setItem(key, JSON.stringify(data));
-    },
-    [KEY, pointId],
-  );
+async function decide(page: Page, pointId: string): Promise<void> {
+  const index = Number(pointId.replace("rp-", "")) - 1;
+  await page
+    .getByRole("listitem")
+    .nth(index)
+    .getByRole("button", { name: "Accept" })
+    .click();
+  await expect.poll(() => decided(page)).toContain(pointId);
 }
 
 // The browser refuses the storage until the test puts a word into the name
@@ -101,9 +82,6 @@ async function backOnTheCaseWithNothingStored(page: Page): Promise<void> {
   expect(await decided(page)).toEqual([]);
 }
 
-type Axe = (page: Page, name: string) => Promise<unknown[]>;
-
-// Runs inside the one test that is signed in, in tabs of its own.
 export async function checkCaseSession(
   page: Page,
   browser: Browser,

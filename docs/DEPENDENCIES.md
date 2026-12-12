@@ -41,8 +41,8 @@ CI, has no such cache.
 | `next` | 16.4.6 | the framework: routing, rendering on the server, the build | MIT | together with `@next/eslint-plugin-next`, the same version | React Router in framework mode; Vite if no server is needed |
 | `react` | 19.3.1 | the interface library | MIT | together with `react-dom`, the same version; `next` names the React versions it accepts | nothing without rewriting the screens |
 | `react-dom` | 19.3.1 | renders React on the server and in the browser | MIT | together with `react` | nothing, it belongs to React |
-| `@tanstack/react-query` | 5.108.4 | the cache of API answers in the browser: loading and error states, a change shown at once and rolled back on failure. Its provider is around the case pages, and the header of a case is its first query. Its own repeats of a failed query are switched off: a failure is shown at once, with a button to try again. So is its wait for the network: a request is sent whatever the browser says, because the mock needs no network | MIT | inside the 5 line as usual; it names the React versions it accepts | SWR; state and effects of React by hand |
-| `@radix-ui/react-dialog` | 1.3.2 | the chat panel of a narrow screen: the focus kept inside the panel, Escape, the focus put back on the button that opened it, the rest of the page out of reach and not scrolling. Used only in `components/ui/side-panel.tsx` | MIT | read the release notes of every version in between, then run the tests in `app/cases` and the end-to-end tests; it brings 23 packages of its own, 16 of them from Radix with exact versions | the `dialog` element of the browser; Ariakit; React Aria |
+| `@tanstack/react-query` | 5.108.4 | the cache of API answers in the browser: loading and error states, a change shown at once and rolled back on failure. Its provider is around the case pages; the header of a case and the list of review points are its queries, and a decision is saved as a mutation. Its own repeats of a failed query are switched off: a failure is shown at once, with a button to try again. So is its wait for the network: a request is sent whatever the browser says, because the mock needs no network | MIT | inside the 5 line as usual; it names the React versions it accepts | SWR; state and effects of React by hand |
+| `@radix-ui/react-dialog` | 1.3.2 | the chat panel of a narrow screen and the panel of the demo controls: the focus kept inside the panel, Escape, the focus put back on the button that opened it, the rest of the page out of reach and not scrolling. Used only in `components/ui/side-panel.tsx` | MIT | read the release notes of every version in between, then run the tests in `app/cases` and the end-to-end tests; it brings 23 packages of its own, 16 of them from Radix with exact versions | the `dialog` element of the browser; Ariakit; React Aria |
 | `better-auth` | 1.7.30 | sign-in: sessions in signed cookies with no database, the standard sign-in endpoints, the Microsoft sign-in through its built-in provider, the demo session through its `anonymous` plugin, the limit on sign-in requests, the browser client that the buttons call | MIT | this version is the one `PLAN.md` approves; another one is taken only by agreement, and only after the tests in `lib/auth` pass on it. A security fix is still taken at once | Auth.js (`next-auth`); MSAL for Node.js with session code of our own |
 
 ## Used in development only
@@ -179,7 +179,8 @@ pinned to a commit, and a comment beside it names the release.
 
 `@radix-ui/react-dialog` is the first Radix primitive of the project. It is
 used through our own component, `components/ui/side-panel.tsx`, and nowhere
-else; a screen does not import it.
+else; a screen does not import it. Two panels are made of it: the chat of a
+narrow screen and the demo controls.
 
 - Why a library: keeping the focus inside a panel, Escape, the return of
   the focus and a page that does not scroll behind are behaviour that is
@@ -210,6 +211,42 @@ Known limits:
   screen gets that wide closes, and the focus goes to the page itself, not
   to a control.
 - The fix for iOS Safari was not checked on a device.
+
+## The query library
+
+The queries and the mutations of TanStack Query are in the hooks of a
+feature. A component may call `useQueryClient` itself to manage the cache,
+as the list of review points and the demo controls do; no hook is written
+only to wrap that call. What the code of the review points relies on, and
+what it had to work around:
+
+- A decision that is being saved is not written into the cached list. The
+  page lays the pending save over the list when it draws: the hook of a
+  card for its own save, `useMutationState` for the counts. So a failure
+  needs no rollback, and an answer for the list cannot wipe a save.
+- `onSuccess` of a save runs while the library still counts the save as
+  pending. The cached list is written there, and the focus is moved there,
+  before the page is drawn again.
+- A request for the list that is running when a save works is cancelled
+  with `cancelQueries` before the list is written: its answer was asked for
+  before the save. A request that is cancelled this way does not fail when
+  the library already holds data: it ends with that old data. So the save
+  asks for the list again, or a reset of the demo, which had sent that
+  request, would leave the old decisions on the screen.
+- A card keeps the state of its save in its own hook, so a card that is
+  made anew loses it. The cards are made anew when a reset is sent, not
+  when it is done: a save that starts while the reset runs is then kept.
+- A new reader of an answer that the library holds asks for it again, as
+  long as the answer counts as old - and here it always does. A part of
+  the page that comes when the list is already there therefore reads it
+  with `refetchOnMount: false`.
+- A part of the page that is drawn again by itself reads the state of the
+  saves as it is at that moment, but keeps the list it was handed by the
+  part above it. Such a part showed a point as open between its save and
+  its answer. So the list of cards reads the list itself and is not handed
+  it.
+- A save is not repeated by the library, and the page asks for none: a
+  failure is shown with "Try again".
 
 ## The API client and its generator
 

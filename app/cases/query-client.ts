@@ -1,10 +1,9 @@
 import { environmentManager, QueryClient } from "@tanstack/react-query";
 
-// A failure is shown at once, with a way to try again. By default the
-// library first asks three more times, with a growing wait between them,
-// and sends nothing while the browser says it has no network: it waits,
-// and the page shows neither a request nor a failure. The mock needs no
-// network, and a request to a server that cannot be sent has to fail.
+// By default the library asks three more times before it shows a failure,
+// and sends nothing while the browser says it has no network. Here a
+// failure is shown at once, and a request that cannot be sent fails: the
+// mock needs no network.
 function makeClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {

@@ -56,7 +56,7 @@ passed CI.
    memory; the id of the Microsoft account, in that memory; the address and
    the browser of a demo session as well; nothing is stored for good.
 2. `/cases/[caseId]` - header (client, year, progress), the review points, the
-   chat beside them, the demo controls in a menu.
+   chat beside them, the demo controls in a panel.
 3. `/` redirects to the demo case. Not-found and error pages.
 
 ## Sign-in
@@ -139,10 +139,12 @@ Known limits, accepted for a demo:
   it at its next page load, or when the time of the session is up, and keeps
   its own demo data until then.
 
-Still to check, on the trial deploy in stage 1: the header in which the host
-gives the address of the visitor, set as the only one the rate limit trusts;
-HTTPS and the cookie attributes in production; a real Microsoft sign-in on
-the deployed app.
+Still to check, on the trial deploy of stage 1.8: the header in which the
+host gives the address of the visitor, set as the only one the rate limit
+trusts; HTTPS and the cookie attributes in production; a real Microsoft
+sign-in on the deployed app; that the host builds and runs the app on the
+Node.js line the project fixes; that a server with a wrong setting does not
+start there.
 
 ## Screen sizes
 
@@ -183,36 +185,54 @@ top, and under it a quiet working surface of white panels on light grey.
 - From 1024 px the review points and the chat share the width that is left
   after that space as 65 to 35.
 - The chat panel of a narrow screen looks like the chat column.
-- The sign-in page and the page that says the demo cannot start have the
-  same look: the icon and the name, and a white card on the grey page.
+- A review point is a white card with the strong line around it, so that it
+  does not run into the grey page. The column of the cards keeps them off
+  its scrollbar. On the left of a card stand the title, with the state of
+  the decision beside it, what was found, and the suggested next step; the
+  note of a rejection and the buttons of a decision belong under that step.
+  On the right, on a light grey column, stand the figure and the document it
+  comes from, so they line up from card to card. The card follows its own
+  width, not the width of the window: in a narrow card that column is a band
+  across the card, between what was found and the suggested step, and the
+  state moves under the title.
 
 | Role | Colour |
 |---|---|
 | Brand: the bar, the main action | `#183B56`, on hover `#0F2A3F` |
 | Success, and its surface | `#0B6B52` on `#E2F5ED` |
 | Error, and its surface | `#9F2D2D` on `#FBEAEA` |
+| A point that waits for a decision, and its surface | `#92600A` on `#FFF4D6` |
 | Page | `#EDF1F5` |
 | Surface, and the quieter one | `#FFFFFF`, `#F6F8FB` |
 | Soft accent | `#E8EEF4` |
 | Line, and the strong one | `#DCE3EA`, `#C3CBD6` |
+| Line of a text field | `#64748B` |
 | Text: main, secondary, muted | `#14202C`, `#465668`, `#64748B` |
 
 - The colours are named by role in one place, `app/globals.css`. A
   component uses the name of a role and never a colour value.
-- Navy is for the main action, a neutral look for the others. Green and red
-  are kept for states, and a state is never shown by colour alone.
+- Navy is for the main action, a neutral look for the others. Green, red and
+  amber are kept for states: green for what is accepted, red for what is
+  rejected and for an error, amber for a review point that still waits for a
+  decision. A state is never shown by colour alone.
+- The amber is for the mark of that state only: no card and no part of a
+  card takes it. Its text on its surface has a contrast of 4.9 to 1.
 - System fonts. A card has corners of 12 px, a button of 8 px. An active
   button shows the pointer, an inactive one shows that it cannot be pressed.
 - No gradients, no heavy shadows, no animation for decoration.
 - The muted text is for the white surface only: on the grey page its
   contrast is 4.2 to 1, under the 4.5 that WCAG AA asks for.
 - The strong line is enough around a button that has a label. Around a text
-  field it is not: its contrast with white is 1.6 to 1, and the field of the
-  chat in stage 3 needs a darker line.
+  field it is not: its contrast with white is 1.6 to 1. A text field has a
+  line of a role of its own, 4.8 to 1 against white. The note of a rejection
+  is the first field that has it.
 
 ## Keyboard and screen readers
 
-- After Accept or Reject the focus moves to the next open point.
+- After Accept or Reject the focus moves to the heading of the next open
+  point, not to one of its buttons.
+- What ends later, such as an answer or a save, does not take the focus from
+  a control the user has moved to in the meantime.
 - Closing the chat panel returns the focus to the button that opened it;
   Escape closes it.
 - Errors and finished actions are announced. A streamed answer is announced
@@ -281,7 +301,7 @@ the order and the content of the events.
 | The mock can make the next chat answer fail, as it can the next save. No demo control shows it; the tests use it | the error event of the answer stream can be tested through the real mock |
 | Better Auth without a database, set up as "Sign-in" describes | it meets what this plan asks of sign-in with its own settings, and no database is needed for this |
 | A demo-user entry beside the Microsoft sign-in | some organisations do not let their people sign in to unknown apps; a visitor must always get in |
-| Libraries that shape the architecture sit behind one module of ours: sign-in, the API client together with its reader of the answer stream, the demo data storage. Radix is used through our own interface components, TanStack Query through the hooks of a feature. React and Tailwind are used directly | replacing one of them changes one module, and nothing is wrapped for the sake of wrapping |
+| Libraries that shape the architecture sit behind one module of ours: sign-in, the API client together with its reader of the answer stream, the demo data storage. Radix is used through our own interface components. The queries and the mutations of TanStack Query are in the hooks of a feature; a component may manage the cache through `useQueryClient` itself. React and Tailwind are used directly | replacing one of them changes one module, and nothing is wrapped for the sake of wrapping |
 | Demo-only parts (the mock, the demo controls, the demo-user entry) live in their own folders and are switched by configuration | they can be removed without touching the screens |
 | Pinned versions of supported releases that have been out for a while; the lockfile is committed, the Node version is fixed, CI runs `npm audit` | fewer surprises than with the newest ones, and a known state to return to |
 | Nothing host-specific in the code, and a trial deploy in stage 1 | the host can be changed without a rewrite, and a problem with sign-in on the host shows early |
@@ -297,9 +317,9 @@ not the first.
 | Stage | Done when |
 |---|---|
 | 1. Foundation | the hands-on check of sign-in is done; the rules file and the commands for the agent are in place; the spec is written and linted; the client is generated; the mock answers every request and passes the contract test; both sign-in entries and the protected pages work; the case page skeleton reads real data from the mock; CI is green; a trial deploy runs on the host |
-| 2. Review points | accept, reject, undo, filter, progress, loading / error / retry, the demo controls; component tests; the list works with the keyboard |
+| 2. Review points | accept, reject, undo, filter, progress, loading / error / retry, the demo controls; component tests; the Review end-to-end flow; the list works with the keyboard |
 | 3. Chat | history, streamed answer, Stop, Retry, errors, the history kept across a reload; the history, the draft and a running answer kept when the chat panel is closed and when the width crosses 1024 px; tests; the chat panel on narrow screens |
-| 4. Final pass | both end-to-end flows; the axe check; the screen sizes; an error page and a not-found page of our own; README with screenshots and measured load numbers; the final deploy |
+| 4. Final pass | both end-to-end flows pass, the Review flow as stage 2 wrote it and not written again; the axe check; the screen sizes; an error page and a not-found page of our own; README with screenshots and measured load numbers; the final deploy |
 
 Done so far in stage 1: stage 1.1, the project scaffold with lint, the type
 check and the build; stage 1.2, the hands-on check of sign-in with a personal
@@ -322,9 +342,17 @@ panel, with a placeholder for the review points and for the chat; and the
 tests of all of it in three browsers, with the look described under "Look"
 and a message with "Try again" and "Sign out" for a browser that refuses
 the session storage. The case page was checked by hand in Chrome, by the
-steps in the README, in its present look; the README names what that check
-did not show. The progress count of the header
-comes with the list of review points.
+steps in the README, when it had its header and its layout and no review
+points yet; the README names what that check did not show.
+
+Stage 1.8, the trial deploy, is put off: there is no account at a host yet.
+The owner decides when it is taken up again. Stage 2 is built meanwhile, and
+stage 1 stays open until that deploy runs. The risks of a public deploy were
+looked into before stage 2, with nothing deployed, by reading the code of
+the sign-in library and the documents of hosts: nothing in the code stands
+in the way. A session, and a sign-in that is under way, live in encrypted
+cookies and do not depend on one server process. What only a real deploy can
+show is listed under "Sign-in", as still to check.
 
 Microsoft sign-in needs an app registration in Microsoft Entra, and it exists.
 The sign-in is checked by hand, by the steps in the README: an automated test
@@ -336,3 +364,211 @@ The two end-to-end flows, each with the axe check on its page:
 |---|---|
 | Review | sign in as the demo user -> accept -> reject -> a save that fails -> Retry -> Undo -> Reset |
 | Chat | send -> streamed answer -> Stop -> send again -> reload -> the history is there -> sign out |
+
+## Stage 2: the tasks
+
+Stage 2 is built, in the branch `feature/2-review-points`: its five tasks
+are done. It waits for the review of the owner and for its pull request.
+
+| Task | State |
+|---|---|
+| 2.1 The list: asking for it and showing it | done |
+| 2.2 Decisions: Accept, Reject with a note, Undo, failures | done |
+| 2.3 The filter and the progress count | done |
+| 2.4 The demo controls | done |
+| 2.5 Putting it together, and the accessibility check | done |
+
+Decided for the whole stage:
+
+- A review point and a decision have the types of the generated client. The
+  feature has no models of its own.
+- A decision is shown at once. The list on the screen is the last answer of
+  the API with the saves that are still running laid over it; a copy of the
+  whole list is never put back. So rolling one point back cannot undo a
+  change to another, and an answer that comes late cannot wipe a save.
+- One save at a time for a point. Different points are saved side by side.
+- A save that was cancelled, by Reset or by the end of the session, is not a
+  failure: it is rolled back and no error is shown.
+- Only the status that is expected is a success: 200 for a save, 204 for an
+  undo.
+- The progress count is a component of `features/review-points`. The page
+  puts it into the header of the case, so `features/case` imports no other
+  feature.
+- No new dependency. The filter is the radio buttons of the browser, the
+  demo controls are in the `SidePanel` that is there, and an amount is
+  formatted by `Intl`.
+- The demo controls are shown only when the mock answers. With
+  `API_BASE_URL` set there are none, and no new setting is needed.
+- Left out: editing a note after a rejection; changing an accepted point to
+  a rejected one without Undo; the time of a decision; sorting; a decision
+  on several points at once; the filter kept in the address of the page.
+
+### 2.1 The list
+
+`features/review-points` asks for `GET /cases/{caseId}/review-points` and
+shows each point as a white card on the page.
+
+Done when:
+
+- the six points of the demo are shown in the order of the API, each with
+  its title, what was found, the figure, the document as text with its place
+  when it has one, the suggested next step and the state of its decision;
+- an amount is shown from its cents in Australian dollars, as `$18,450.00`;
+- loading, a failure with "Try again", a case with no points and a case the
+  API does not have each have a state of their own; an answer with the
+  success status and no list in it is a failure, not an empty list;
+- the request is cancelled when the list leaves the page; a failure is shown
+  at once and is not asked again by itself;
+- "Try again" keeps the focus while it asks; when its answer comes the focus
+  goes to the first point, or to the message that stands in place of the
+  list, unless the user has moved it;
+- a request the page repeats by itself keeps the list on the screen, also
+  when it fails, and moves no focus;
+- a state is said in words and not by colour alone;
+- nothing scrolls sideways from 320 px to 1440 px, also with the text at
+  twice its size.
+
+Tests: component tests with the real mock, and with a small transport for
+what the mock never answers; a unit test of the amount.
+
+### 2.2 Decisions
+
+An open point has "Accept" and "Reject". "Reject" opens a note in the card:
+optional, up to 500 characters, with a count of them, and with "Reject" and
+"Cancel". A decided point shows its state, its note and "Undo". Needs 2.1.
+
+Done when:
+
+- a decision is on the screen before the answer; until the answer the card
+  says that it is saving, and the controls of that point are inactive and
+  still hold the focus;
+- after the answer the decision is stored, and a reload shows it;
+- a save that fails is rolled back and said on the card, with "Try again",
+  which sends the same decision with the same note, and with a way to close
+  the message without trying again;
+- two points saved at the same moment both count, and the failure of one
+  does not touch the other;
+- the answer to a request for the list that was sent before a save worked
+  does not put the old state back;
+- a save that was cancelled is rolled back and shows no error;
+- when the answer to Accept or Reject has come, the focus goes to the
+  heading of the next open point: the next one below, or else the first one
+  above; with none left it stays on the point. After Undo, and after the
+  message of a failure is closed, it goes to the heading of the point
+  itself. It moves only when it was still in the card of the save;
+- a second press on a point whose save is running sends nothing;
+- "Cancel" and Escape close the note and give the focus back to "Reject";
+- a save that worked is announced as a status, a failure as an alert that
+  names the point;
+- the note cannot be longer than 500 characters, an empty one is not sent,
+  and no note is sent with an accepted decision;
+- the field of the note has the line of a text field, described under
+  "Look".
+
+Tests: component tests with the real mock and the timers of the test tool,
+one for each line above; a small transport for a status the spec does not
+name and for a lost connection.
+
+### 2.3 The filter and the progress count
+
+All, Open and Decided, each with its count, in the row of the heading
+"Review points", at the right; on a narrow screen in a row of its own under
+the heading. It stays in place while the list scrolls. All at the start; the
+choice is not kept across a reload. The header of the case says
+how many points are decided, as "2 of 6 decided", with a small bar under the
+words. Needs 2.1 and 2.2.
+
+Done when:
+
+- the filter works with the arrow keys, its group has a name, and the chosen
+  one is not shown by colour alone;
+- a point whose save is running or has failed stays in the list under every
+  filter until that is settled, so no failure is out of sight;
+- under Open a point that was decided leaves the list when it is saved; by
+  then the focus is on the next open point, or on the message when none is
+  left. Under Decided a point whose decision was undone leaves the same way,
+  for the next decided point or the message;
+- a card that the filter does not show stays in the page, hidden, so a note
+  that is being written in it is kept;
+- a filter that shows nothing says so in words;
+- the count of the header and the counts of the filter follow a decision at
+  once and go back when the save fails;
+- between the answer to a save and the next drawing of the page no point is
+  shown as it was before the save;
+- the list is asked for once, however many parts of the page read it;
+- while the list is loading or could not be loaded the header has no count:
+  the list says its state once.
+
+Tests: component tests of the three choices, the counts, the messages and
+the focus; of the count after a decision, after a failure and after Undo; of
+the header with a count and with none.
+
+### 2.4 The demo controls
+
+A button "Demo controls" in the bar opens a panel with "Reset demo", "Slow
+requests" and "Fail next save", each with a line that says what it is for.
+The last two are switches, and they show what the mock does at that moment.
+Needs 2.2; the count of 2.3 shows a reset in the header.
+
+Done when:
+
+- each control does its one thing: the starting set; an answer after two
+  seconds; one failure of the next save or undo, after which the switch is
+  off again by itself. A failure that still waits can be switched off;
+- a reset while a slow save is running shows no error, gives the starting
+  set, and no answer that comes late brings the old data back;
+- a reset also clears what the page holds about the old data: the messages
+  of saves that failed, with their "Try again", and a note that is being
+  written. The filter and the two switches stay as they are;
+- a save that is started while a reset is still running keeps its state,
+  its failure and its place in the count, takes no second press, and does
+  not bring back what the reset removed;
+- a reset says that it is running, says when it could not be done, and can
+  be pressed again. A page that could not ask for its data again after the
+  reset counts as a reset that did not work;
+- a reset that ends after its panel was closed is said all the same, once,
+  and the panel shows how it ended when it is opened again. The panel is
+  not opened by force;
+- the words beside the button say that the decisions and the chat are lost;
+- the panel works with the keyboard, Escape closes it, the focus goes back
+  to its button, and what a control did is announced;
+- nothing that ends later takes the focus from where the user has moved it;
+- with `API_BASE_URL` set the button is not there;
+- the controls are in a folder of their own, and taking them away changes
+  only the line of the page that places them.
+
+A part of the page that holds state of its own about the data, such as a
+card with its note, starts again when the data was replaced as a whole. It
+is told so by `lib/api`, at the moment the reset is sent, and does not know
+that a reset of the demo did it.
+The chat of stage 3 takes the same sign.
+
+Tests: component tests with the real mock, one for each line above; tests of
+the mock for the state of its two switches; a test of who answers, for the
+page with no controls.
+
+### 2.5 Putting it together
+
+Needs 2.1 to 2.4.
+
+Done when:
+
+- the Review flow of this plan runs in three browsers, inside the one test
+  that signs in;
+- axe finds nothing on the list, on an open note, on a save that failed, on
+  a filter that shows nothing and on the open panel of the demo controls;
+- the flow is gone through with the keyboard alone - Enter, Escape, the
+  space bar and the arrow keys of the filter - and the place of the focus
+  is checked after each step;
+- nothing scrolls sideways from 320 px to 1440 px and with the text at twice
+  its size, with the real cards and with a note open;
+- a reload in the flow keeps the decisions;
+- the end-to-end test of the session stores its decision with a press, not
+  by writing into the session storage;
+- `README.md` and `docs/DEPENDENCIES.md` say what the stage built, how it
+  was tested and what was not checked;
+- the app builds with no settings in a clean copy of the repository.
+
+The full run of every check is made once, when the stage is finished, by
+`/project-verify`. Task 2.5 runs the end-to-end tests and the build and does
+not repeat that run. There is no round of planted defects in this stage.

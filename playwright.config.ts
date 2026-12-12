@@ -9,7 +9,6 @@ const isCI = Boolean(process.env.CI);
 
 export default defineConfig({
   testDir: "./e2e",
-  // *.test.ts(x) belongs to Vitest.
   testMatch: "**/*.spec.ts",
   fullyParallel: true,
   forbidOnly: isCI,
@@ -24,7 +23,6 @@ export default defineConfig({
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "firefox", use: { ...devices["Desktop Firefox"] } },
-    // The WebKit build of Playwright is close to Safari but is not Safari.
     { name: "webkit", use: { ...devices["Desktop Safari"] } },
   ],
   webServer: {

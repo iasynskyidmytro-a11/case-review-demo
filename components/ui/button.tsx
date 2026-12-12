@@ -12,8 +12,6 @@ type ButtonProps = Omit<ComponentProps<"button">, "type" | "disabled"> & {
 const BASE =
   "inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-base font-medium focus-visible:outline-2 focus-visible:outline-offset-2";
 
-// `ghost` takes the colour of the text around it, so one button reads on
-// the brand bar and on a white surface alike.
 const ACTIVE: Record<Variant, string> = {
   primary:
     "bg-brand text-on-brand hover:bg-brand-hover focus-visible:outline-brand",

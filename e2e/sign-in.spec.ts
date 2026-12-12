@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import { checkCaseLayout } from "./case-layout";
+import { checkCaseReview } from "./case-review";
 import { checkCaseSession } from "./case-session";
 
 // There is no "wcag22a": axe has no level A rule that is new in WCAG 2.2.
@@ -88,8 +89,15 @@ test("the demo user signs in, sees the case page, signs out and is refused again
   ).toBeVisible();
   await expect(page.getByText("Signed in as Demo user")).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeEnabled();
+  // The checks below look at the page with its real cards.
+  await expect(
+    page
+      .getByRole("region", { name: "Review points" })
+      .getByRole("heading", { level: 3 }),
+  ).toHaveCount(6);
   expect(await demoData(page)).not.toBeNull();
   expect(await axe(page, "axe-case")).toEqual([]);
+  await checkCaseReview(page, axe);
   await checkCaseLayout(page, axe);
   await checkCaseSession(page, browser, baseURL, axe);
 

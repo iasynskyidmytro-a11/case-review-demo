@@ -3,6 +3,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { CaseWorkspace } from "@/app/cases/case-workspace";
+import { InPaneHeader } from "@/components/ui/pane-header";
 
 const REVIEW_POINTS = { name: "Review points" };
 const CHAT = { name: "Chat" };
@@ -68,6 +69,35 @@ it("shows the review points and the chat as two named parts of a wide screen", (
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
+it("puts a control of the review points into the row of their heading, and keeps it in the region", () => {
+  screenThatIs("wide");
+  render(
+    <CaseWorkspace
+      reviewPoints={
+        <>
+          <InPaneHeader>
+            <button type="button">A filter</button>
+          </InPaneHeader>
+          <p>The review points</p>
+        </>
+      }
+      chat={<p>The chat</p>}
+    />,
+  );
+
+  const region = screen.getByRole("region", REVIEW_POINTS);
+  const control = within(region).getByRole("button", { name: "A filter" });
+  const heading = within(region).getByRole("heading", { level: 2 });
+
+  expect(heading.parentElement?.contains(control)).toBe(true);
+  expect(
+    screen.getByText("The review points").parentElement?.contains(control),
+  ).toBe(false);
+  expect(
+    within(screen.getByRole("region", CHAT)).queryByRole("button"),
+  ).toBeNull();
+});
+
 it("keeps the chat out of a narrow screen until its panel is opened", () => {
   screenThatIs("narrow");
   show();
@@ -97,7 +127,6 @@ it("opens the chat as a panel with the keyboard, keeps the focus in it, and give
   expect(within(panel).getByText("The chat")).toBeVisible();
   expect(panel).not.toHaveAttribute("aria-describedby");
   expect(close).toHaveFocus();
-  // The rest of the page is out of reach while the panel is open.
   expect(screen.queryByRole("region", REVIEW_POINTS)).toBeNull();
   expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
 

@@ -327,7 +327,6 @@ describe("the answer stream", () => {
     const { requests, transport } = recording(() =>
       eventStream([
         frame({ type: "delta", text: "It is " }),
-        // One event that arrives in two pieces.
         'event: delta\ndata: {"type":"delta",',
         '"text":"48% higher."}\n\n',
         frame(done),

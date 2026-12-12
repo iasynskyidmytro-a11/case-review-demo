@@ -2,6 +2,7 @@
 
 import { type ReactNode, useState, useSyncExternalStore } from "react";
 import { PANE, PANE_BODY, PANE_HEADER, PANE_TITLE } from "@/components/ui/pane";
+import { PaneHeaderPlace } from "@/components/ui/pane-header";
 import {
   SidePanel,
   SidePanelContent,
@@ -33,6 +34,8 @@ function Pane({
   className: string;
   children: ReactNode;
 }) {
+  const [headerPlace, setHeaderPlace] = useState<HTMLElement | null>(null);
+
   return (
     <section
       // Not `aria-labelledby` with the id of the heading: in the Firefox that
@@ -45,16 +48,18 @@ function Pane({
         className={
           white
             ? PANE_HEADER
-            : "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3"
+            : "flex flex-wrap items-center gap-x-4 gap-y-2 py-3"
         }
       >
-        <h2 className={PANE_TITLE}>{title}</h2>
+        <h2 className={`${PANE_TITLE} mr-auto`}>{title}</h2>
         {action}
+        <div ref={setHeaderPlace} className="contents" />
       </div>
+      {/* Without `relative`, screen-reader-only text makes the page scroll. */}
       <div
-        className={`${white ? PANE_BODY : "flex min-h-0 flex-1 flex-col pt-4"} lg:overflow-y-auto`}
+        className={`${white ? PANE_BODY : "flex min-h-0 flex-1 flex-col pt-4 lg:pr-3"} relative lg:overflow-y-auto`}
       >
-        {children}
+        <PaneHeaderPlace place={headerPlace}>{children}</PaneHeaderPlace>
       </div>
     </section>
   );

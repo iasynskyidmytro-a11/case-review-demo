@@ -3,6 +3,7 @@
 import {
   type ReactNode,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -18,6 +19,7 @@ import {
   MOCK_BASE_PATH,
   type MockApi,
 } from "@/lib/mock-api/mock-api";
+import { MockSwitchesProvider } from "@/lib/mock-api/switches";
 
 // One mock for the page, kept outside React: a second one would not be
 // cancelled by a reset or closed at the end of the session. A page belongs
@@ -106,13 +108,15 @@ export function MockApiProvider({
 
   const page = useRef<HTMLDivElement>(null);
   const [startedLate, setStartedLate] = useState(false);
+  const source = useMemo(
+    () => ({ peek: () => mock, open: () => openMock(sessionMark) }),
+    [sessionMark],
+  );
 
   useEffect(() => {
     tryToOpen(sessionMark);
   }, [sessionMark]);
 
-  // "Try again" is gone when the demo starts, and the focus with it. It goes
-  // to the main heading of the page that has come in its place.
   useEffect(() => {
     if (startedLate) {
       page.current
@@ -167,7 +171,9 @@ export function MockApiProvider({
       {notice}
       <div ref={page} className="contents">
         <ApiClientProvider client={clientOf(sessionMark)}>
-          {children}
+          <MockSwitchesProvider source={source}>
+            {children}
+          </MockSwitchesProvider>
         </ApiClientProvider>
       </div>
     </>

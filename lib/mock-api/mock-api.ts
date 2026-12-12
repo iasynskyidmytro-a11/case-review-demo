@@ -36,11 +36,17 @@ export type MockApiOptions = {
   sessionHasEnded?: () => boolean;
 };
 
+export type MockSwitches = { slow: boolean; failsNextSave: boolean };
+
 export type MockApi = {
   transport: Transport;
   setSlow: (slow: boolean) => void;
-  failNextSave: () => void;
+  failNextSave: (fails?: boolean) => void;
   failNextAnswer: () => void;
+  // The same object until a switch is turned, by a call or by the save
+  // that a failure was waiting for.
+  switches: () => MockSwitches;
+  onSwitch: (listener: () => void) => () => void;
   close: () => void;
 };
 
@@ -71,15 +77,28 @@ export function createMockApi({
   sessionHasEnded = () => false,
 }: MockApiOptions): MockApi {
   const running = new Set<Run>();
-  let slow = false;
-  let failsNextSave = false;
+  const listeners = new Set<() => void>();
+  let switches: MockSwitches = { slow: false, failsNextSave: false };
   let closed = false;
+
+  function turn(change: Partial<MockSwitches>): void {
+    const next = { ...switches, ...change };
+    if (
+      next.slow === switches.slow &&
+      next.failsNextSave === switches.failsNextSave
+    ) {
+      return;
+    }
+    switches = next;
+    for (const listener of [...listeners]) listener();
+  }
 
   const chat: Chat = {
     storage,
     answering: null,
     failNextAnswer: false,
-    pieceMs: () => (slow ? MOCK_TIMING.slowPieceMs : MOCK_TIMING.pieceMs),
+    pieceMs: () =>
+      switches.slow ? MOCK_TIMING.slowPieceMs : MOCK_TIMING.pieceMs,
     isOver,
   };
 
@@ -125,8 +144,8 @@ export function createMockApi({
   ): Response {
     const point = findPoint(pointId);
     if (point === undefined) return problem("review-point-not-found");
-    if (failsNextSave) {
-      failsNextSave = false;
+    if (switches.failsNextSave) {
+      turn({ failsNextSave: false });
       return problem("server-error");
     }
     return save(point);
@@ -186,7 +205,7 @@ export function createMockApi({
         ? await request.json().catch(() => undefined)
         : undefined;
       await pause(
-        slow ? MOCK_TIMING.slowAnswerMs : MOCK_TIMING.answerMs,
+        switches.slow ? MOCK_TIMING.slowAnswerMs : MOCK_TIMING.answerMs,
         run.signal,
       );
       run.signal.throwIfAborted();
@@ -199,11 +218,18 @@ export function createMockApi({
 
   return {
     transport,
-    setSlow(next) {
-      slow = next;
+    setSlow(slow) {
+      turn({ slow });
     },
-    failNextSave() {
-      failsNextSave = true;
+    failNextSave(fails = true) {
+      turn({ failsNextSave: fails });
+    },
+    switches: () => switches,
+    onSwitch(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
     failNextAnswer() {
       chat.failNextAnswer = true;
