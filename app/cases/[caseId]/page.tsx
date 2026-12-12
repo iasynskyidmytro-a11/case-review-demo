@@ -5,6 +5,7 @@ import { CaseWorkspace } from "@/app/cases/case-workspace";
 import { Brand } from "@/components/ui/brand";
 import { CaseHeader } from "@/features/case/case-header";
 import { Chat } from "@/features/chat/chat";
+import { DemoControls } from "@/features/demo-controls/demo-controls";
 import { ReviewPoints } from "@/features/review-points/review-points";
 import { ReviewProgress } from "@/features/review-points/review-progress";
 import { SessionEnd } from "@/features/sign-in/session-end";
@@ -41,7 +42,10 @@ export default async function CasePage({
               <p className="text-sm font-semibold">
                 <Brand />
               </p>
-              {signedInUser}
+              <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+                <DemoControls />
+                {signedInUser}
+              </div>
             </div>
             <div className="px-4 pt-4 lg:px-6">
               <div className="rounded-xl border border-line bg-surface px-5 py-4 shadow-xs">

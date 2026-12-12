@@ -2,6 +2,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApiProvider } from "@/app/cases/api-provider";
+import { QueryProvider } from "@/app/cases/query-provider";
+import { DemoControls } from "@/features/demo-controls/demo-controls";
 import type { ApiClient } from "@/lib/api/client";
 import { useApiClient } from "@/lib/api/provider";
 import { DEMO_CASE } from "@/lib/demo-data/fixtures";
@@ -33,13 +35,16 @@ function show(apiBaseUrl: string | undefined) {
   }
   // A new element every time, so that React renders it again.
   const page = () => (
-    <ApiProvider
-      apiBaseUrl={apiBaseUrl}
-      sessionMark="session-one"
-      signedInUser={null}
-    >
-      <Probe />
-    </ApiProvider>
+    <QueryProvider>
+      <ApiProvider
+        apiBaseUrl={apiBaseUrl}
+        sessionMark="session-one"
+        signedInUser={null}
+      >
+        <Probe />
+        <DemoControls />
+      </ApiProvider>
+    </QueryProvider>
   );
   const shown = render(page());
   shown.rerender(page());
@@ -60,6 +65,7 @@ it("sends the requests to the address of an API when one is set, and opens no de
     url: "https://api.example/v1/cases/demo",
   });
   expect(sessionStorage).toHaveLength(0);
+  expect(screen.queryByRole("button", { name: "Demo controls" })).toBeNull();
 });
 
 // The only test here that opens the mock: a page keeps one for its lifetime.
@@ -72,6 +78,7 @@ it("lets the mock of the demo answer when no address is set, and asks no server"
   expect(await asked).toMatchObject({ status: 200, data: DEMO_CASE });
   expect(fetchOfTheBrowser).not.toHaveBeenCalled();
   expect(sessionStorage).toHaveLength(1);
+  expect(screen.getByRole("button", { name: "Demo controls" })).toBeVisible();
 });
 
 it("lets the user sign out of a page on which the demo cannot start", async () => {

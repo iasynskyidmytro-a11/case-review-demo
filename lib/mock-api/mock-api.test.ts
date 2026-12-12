@@ -298,6 +298,68 @@ describe("the demo controls", () => {
     expect(before).toBe(false);
     expect(answered).toBe(true);
   });
+
+  it("tell the state of their two switches, say every turn of one once, and take a failure back", async () => {
+    const { api, mock } = openMock();
+    const told: string[] = [];
+    const say = () => {
+      const { slow, failsNextSave } = mock.switches();
+      told.push(
+        `${slow ? "slow" : "usual"}, ${failsNextSave ? "fails" : "saves"}`,
+      );
+    };
+    const stop = mock.onSwitch(say);
+    const atTheStart = mock.switches();
+
+    mock.setSlow(true);
+    mock.setSlow(true);
+    mock.failNextSave();
+    mock.failNextSave(false);
+    mock.setSlow(false);
+    const save = await settled(
+      api.putReviewPointDecision("demo", "rp-1", { outcome: "accepted" }),
+    );
+    stop();
+    mock.setSlow(true);
+
+    expect(atTheStart).toEqual({ slow: false, failsNextSave: false });
+    expect(told).toEqual([
+      "slow, saves",
+      "slow, fails",
+      "slow, saves",
+      "usual, saves",
+    ]);
+    expect(save.status).toBe(200);
+    expect(mock.switches()).toEqual({ slow: true, failsNextSave: false });
+  });
+
+  it("turn the failure off by themselves when it has happened, and say so", async () => {
+    const { api, mock } = openMock();
+    const told: boolean[] = [];
+    mock.onSwitch(() => told.push(mock.switches().failsNextSave));
+    mock.failNextSave();
+    const waiting = mock.switches();
+
+    const failed = await settled(
+      api.putReviewPointDecision("demo", "rp-1", { outcome: "accepted" }),
+    );
+
+    expect(waiting).toEqual({ slow: false, failsNextSave: true });
+    expect(failed.status).toBe(500);
+    expect(told).toEqual([true, false]);
+    expect(mock.switches()).not.toBe(waiting);
+    expect(mock.switches().failsNextSave).toBe(false);
+  });
+
+  it("keep their switches through a reset", async () => {
+    const { api, mock } = openMock();
+    mock.setSlow(true);
+    mock.failNextSave();
+
+    await settled(api.resetDemo());
+
+    expect(mock.switches()).toEqual({ slow: true, failsNextSave: true });
+  });
 });
 
 describe("the chat", () => {
