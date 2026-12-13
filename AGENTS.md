@@ -57,7 +57,9 @@ From a stage to `main`:
 4. CI runs the checks on the pull request.
 5. The pull request is merged only when CI is green and the owner approves.
    Pull requests are merged using a merge commit, preserving the individual
-   commits. Squash and rebase merges are not used.
+   commits. Squash and rebase merges are not used. Every update of `main`
+   starts a production deployment on Vercel by itself, as
+   `docs/ARCHITECTURE.md`, "Deployment", describes.
 6. After the merge the branch is deleted and the local `main` is brought up
    to date.
 
@@ -174,7 +176,7 @@ overview of it with a link, and does not repeat it.
 | `PLAN.md` | the scope, the requirements, the decisions with their reasons, and the stages with their status |
 | `docs/DEVELOPMENT-ARCHIVE.md` | how each stage is split into tasks, the criteria that say when a task is done, and the state of each task; a later change is checked against these criteria |
 | `AGENTS.md` | the rules of the work |
-| `docs/ARCHITECTURE.md` | how the app is put together now: the modules and their borders, the way of the data, and what must stay true in the code |
+| `docs/ARCHITECTURE.md` | how the app is put together now: the modules and their borders, the way of the data, what must stay true in the code, and how the app is deployed |
 | `docs/TESTING.md` | the testing strategy: the kinds of tests and their coverage, how to run them, the checks by hand, and the limits that matter |
 | `docs/DEPENDENCIES.md` | every direct dependency, why it was chosen, and the limits of the libraries |
 
