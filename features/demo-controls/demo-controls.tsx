@@ -36,7 +36,7 @@ function Switch({
   return (
     <div>
       <label className="flex cursor-pointer items-center justify-between gap-4">
-        <span className="font-medium text-ink">{label}</span>
+        <span className="font-semibold text-ink">{label}</span>
         <span className="flex items-center gap-2">
           <span aria-hidden="true" className="text-sm text-ink-secondary">
             {on ? "On" : "Off"}
@@ -50,7 +50,7 @@ function Switch({
             }}
             className="peer sr-only"
           />
-          <span className="relative h-6 w-11 rounded-full bg-line-field after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-surface peer-checked:bg-brand peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand" />
+          <span className="relative h-6 w-11 rounded-full bg-line-field after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-surface peer-checked:bg-brand peer-checked:after:translate-x-5 forced-colors:border forced-colors:border-[ButtonText] forced-colors:after:bg-[ButtonText] forced-colors:peer-checked:border-[Highlight] forced-colors:peer-checked:bg-[Highlight] forced-colors:peer-checked:after:bg-[HighlightText] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand" />
         </span>
       </label>
       <p id={id} className={HINT}>
@@ -133,7 +133,7 @@ export function DemoControls() {
             the API answers in this tab.
           </p>
           <Part>
-            <p className="font-medium text-ink">Reset demo</p>
+            <p className="font-semibold text-ink">Reset demo</p>
             <p id={resetHint} className={HINT}>
               Puts the starting data back. Every decision and every chat message
               of this demo is lost.

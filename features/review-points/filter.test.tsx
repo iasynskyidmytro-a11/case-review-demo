@@ -39,13 +39,14 @@ async function shownWith(decided: string[] = []) {
   return kit;
 }
 
+// As they are shown: the words that only a screen reader is given are left
+// out.
 function choices(): string[] {
-  return screen
-    .getAllByRole("radio")
-    .map(
-      (radio) =>
-        `${radio.closest("label")?.textContent ?? ""}${(radio as HTMLInputElement).checked ? " *" : ""}`,
-    );
+  return screen.getAllByRole("radio").map((radio) => {
+    const label = radio.closest("label")?.cloneNode(true) as HTMLElement;
+    for (const unseen of label.querySelectorAll(".sr-only")) unseen.remove();
+    return `${label.textContent.trim()}${(radio as HTMLInputElement).checked ? " *" : ""}`;
+  });
 }
 
 function choose(name: "All" | "Open" | "Decided") {
@@ -69,6 +70,14 @@ describe("the filter", () => {
     ).toBeVisible();
     expect(choices()).toEqual(["All 6 *", "Open 4", "Decided 2"]);
     expect(titles()).toEqual(TITLES);
+  });
+
+  it("names each choice by the words that are shown and then says what is counted", async () => {
+    await shownWith(["rp-2"]);
+
+    for (const name of ["All 6 points", "Open 5 points", "Decided 1 point"]) {
+      expect(screen.getByRole("radio", { name })).toBeInTheDocument();
+    }
   });
 
   it("shows the open points, or the decided ones, in the order of the API", async () => {

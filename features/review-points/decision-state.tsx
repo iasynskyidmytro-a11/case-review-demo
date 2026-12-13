@@ -31,7 +31,7 @@ export function DecisionState({
 
   return (
     <p
-      className={`inline-flex min-w-[min(100%,7rem)] max-w-full items-center justify-center gap-1.5 rounded-full border px-2.5 py-0.5 text-sm font-medium ${look}`}
+      className={`inline-flex min-w-[min(100%,7rem)] max-w-full items-center justify-center gap-1.5 rounded-full border px-2.5 py-0.5 text-sm font-semibold ${look}`}
     >
       <svg
         aria-hidden="true"

@@ -63,3 +63,30 @@ export function sidewaysScroll(page: Page): Promise<number> {
       document.documentElement.clientWidth,
   );
 }
+
+export function focusIsShown(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const focused = document.activeElement;
+    if (focused === null || focused === document.body) return false;
+    const { outlineStyle, outlineWidth } = getComputedStyle(focused);
+    return outlineStyle !== "none" && Number.parseFloat(outlineWidth) > 0;
+  });
+}
+
+const NARROW = { width: 320, height: 768 };
+
+// At the smallest width and with the text at twice its size, then back as
+// the page was.
+export async function sidewaysScrollWhenNarrow(page: Page): Promise<number> {
+  const size = page.viewportSize();
+  await page.setViewportSize(NARROW);
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  const scroll = await sidewaysScroll(page);
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "";
+  });
+  if (size !== null) await page.setViewportSize(size);
+  return scroll;
+}

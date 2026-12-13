@@ -22,7 +22,7 @@ export function Composer({
 
   return (
     <div className="flex flex-none flex-col gap-1.5 border-line-strong border-t px-5 pt-3 pb-4">
-      <label htmlFor={id} className="font-medium text-ink-secondary text-sm">
+      <label htmlFor={id} className="font-semibold text-ink-secondary text-sm">
         Message
       </label>
       <textarea

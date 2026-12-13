@@ -33,11 +33,15 @@ in it, is under [Development process](#development-process).
   joke.
 - **Every state of a request** - loading, empty, not found and error, each
   said in words and each with a way out.
+- **Not-found and error pages** - of the app's own: an address that leads
+  nowhere and a page that fails each say so in plain words and offer a way
+  out.
 - **Demo controls** - put the data back, make the requests slow, make the
   next save or the next chat answer fail, so that those states can be seen.
 - **Keyboard and assistive technology** - everything works with the
   keyboard alone, the focus lands where the user expects, and a change that
-  happens without a page load is announced. WCAG 2.2 AA is the target.
+  happens without a page load is announced. The controls keep their shape
+  in a contrast theme of Windows. WCAG 2.2 AA is the target.
 - **Screen sizes** - two columns from 1024 px; below that one column with
   the chat as a panel, down to 320 px and with the text at twice its size.
 
@@ -175,7 +179,7 @@ user" works, and "Sign in with Microsoft" cannot work with made-up values.
 | `npm run dev` | starts the development server |
 | `npm run build` | builds the app for production |
 | `npm run start` | serves the production build; run `npm run build` first |
-| `npm run check` | runs every check: the spec lint, the generated client, the types, the lint, the unit and component tests, and the end-to-end tests, which build the app first |
+| `npm run check` | runs the checks in one go: the spec lint, the generated client, the types, the lint, the unit and component tests, and the end-to-end tests, which build the app first. It runs no `npm audit` and no build with no settings: CI adds those |
 | `npm run api:lint` | lints the OpenAPI spec |
 | `npm run api:generate` | writes the API client in `lib/api/generated` from the spec |
 | `npm run api:check` | checks that the generated client is current; writes nothing |
@@ -202,7 +206,9 @@ user" works, and "Sign in with Microsoft" cannot work with made-up values.
   check that the generated client is current, the type check in strict
   mode, and ESLint with Biome, where a warning fails the check.
 - CI runs all of them on every pull request and on every push to `main`,
-  with `npm audit` before them.
+  and two steps that `npm run check` does not have: `npm audit`, and a
+  production build with none of the settings. [AGENTS.md](AGENTS.md),
+  "Done means", describes the difference.
 
 Before the first end-to-end run install the three browsers:
 
@@ -214,13 +220,40 @@ On Linux add `--with-deps`. The testing strategy, the checks a person makes
 by hand and the limits of the coverage are in
 [docs/TESTING.md](docs/TESTING.md).
 
+## Performance
+
+Lighthouse on the production build, with its desktop and its mobile
+profile:
+
+| Page | Profile | Performance | FCP | LCP | CLS | TBT |
+|---|---|---|---|---|---|---|
+| Sign-in | Desktop | 100 | 0.2 s | 0.2 s | 0 | 0 ms |
+| Sign-in | Mobile | 99 | 0.8 s | 0.8 s | 0 | 100 ms |
+| Case | Desktop | 100 | 0.2 s | 0.6 s | 0.003 | 0 ms |
+| Case | Mobile | 94 | 0.6 s | 2.7 s | 0.08 | 90 ms |
+
+FCP is First Contentful Paint, LCP Largest Contentful Paint, CLS Cumulative
+Layout Shift and TBT Total Blocking Time. Each number is the median of five
+runs of Lighthouse 13.6.0 in Chromium 159, on `localhost`, with the
+throttling that Lighthouse simulates for its profiles: a 10 Mbit/s
+connection and no slowdown of the processor for the desktop, a slow 4G
+connection and a processor slowed four times for the mobile. The case page
+was measured after a sign-in as the demo user.
+
+These are laboratory numbers of a local production build, with the mock of
+the API answering in the browser. They are no measurements of real users,
+and say nothing about a real server or a host.
+
 ## Status and limits
 
+Development is complete: every stage of [PLAN.md](PLAN.md) has passed.
 Built: sign-in, the case page with its review points and its chat, the demo
-controls, the mock of the API with its contract test, and CI.
+controls, a not-found page and an error page of our own, the mock of the API
+with its contract test, and CI.
 
-Not built yet: an error page and a not-found page of our own - for now
-Next.js shows its own - and a deployed version.
+There is no public version: the app is not deployed anywhere, and runs on
+your own computer as [Getting started](#getting-started) describes. A
+deployment is a task of its own, outside the plan of development.
 
 What a visitor should know:
 

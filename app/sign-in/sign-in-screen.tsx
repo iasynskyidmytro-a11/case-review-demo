@@ -11,7 +11,10 @@ type SignInScreenProps = {
 export function SignInScreen({ demoUserEnabled, failure }: SignInScreenProps) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-10">
-      <h1 className="text-xl font-semibold tracking-tight">
+      <h1
+        tabIndex={-1}
+        className="rounded-sm text-xl font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      >
         <Brand />
       </h1>
 

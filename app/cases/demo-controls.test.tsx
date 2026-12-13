@@ -96,13 +96,14 @@ function progress(): string | null {
   return screen.getByText(/of \d+ decided$/, { selector: "p" }).textContent;
 }
 
+// As they are shown: the words that only a screen reader is given are left
+// out.
 function choices(): string[] {
-  return screen
-    .getAllByRole("radio")
-    .map(
-      (radio) =>
-        `${radio.closest("label")?.textContent ?? ""}${(radio as HTMLInputElement).checked ? " *" : ""}`,
-    );
+  return screen.getAllByRole("radio").map((radio) => {
+    const label = radio.closest("label")?.cloneNode(true) as HTMLElement;
+    for (const unseen of label.querySelectorAll(".sr-only")) unseen.remove();
+    return `${label.textContent.trim()}${(radio as HTMLInputElement).checked ? " *" : ""}`;
+  });
 }
 
 describe("Reset demo", () => {

@@ -58,7 +58,7 @@ export function SidePanelContent({
     <Portal>
       <Overlay className="fixed inset-0 bg-ink/40" />
       <Content
-        className={`${PANE} fixed inset-y-0 right-0 flex w-full max-w-md border-l sm:rounded-l-xl`}
+        className={`${PANE} fixed inset-y-0 right-0 flex w-full max-w-md min-[28rem]:border-l sm:rounded-l-xl`}
       >
         <div className={PANE_HEADER}>
           <Title className={PANE_TITLE}>{title}</Title>

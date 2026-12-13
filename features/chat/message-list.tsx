@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ErrorMessage } from "@/components/ui/error-message";
 import {
@@ -28,7 +28,9 @@ const WHO_SAYS = "text-sm font-semibold text-ink-secondary";
 const NOTE = "text-sm text-ink-secondary";
 
 const PROMPT =
-  "cursor-pointer rounded-md border border-line-strong bg-surface-muted px-1.5 font-medium text-brand leading-[1.375rem] hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+  "cursor-pointer whitespace-pre-wrap rounded-md border border-line-strong bg-surface-muted px-1.5 font-semibold text-brand leading-[1.375rem] hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+
+const PROMPT_HINT = "Puts this phrase into the message field.";
 
 const TEXT = "wrap-anywhere whitespace-pre-wrap rounded-xl px-3 py-2";
 
@@ -53,7 +55,7 @@ function AnswerState({
   return (
     <div className="col-span-2 mt-1.5 flex w-full flex-wrap items-center gap-2.5">
       {state === "stopped" ? (
-        <p className="inline-flex items-center gap-1.5 rounded-md border border-line-strong bg-surface-muted px-2 py-0.5 font-medium text-ink-secondary text-sm">
+        <p className="inline-flex items-center gap-1.5 rounded-md border border-line-strong bg-surface-muted px-2 py-0.5 font-semibold text-ink-secondary text-sm">
           <svg aria-hidden="true" viewBox="0 0 12 12" className="size-3">
             <rect
               x="1"
@@ -89,10 +91,12 @@ function AnswerState({
 function Answer({
   text,
   whole,
+  promptHintId,
   onPick,
 }: {
   text: string;
   whole: boolean;
+  promptHintId: string;
   onPick: (prompt: string) => void;
 }) {
   const promptsOf = useAnswerPrompts();
@@ -125,16 +129,21 @@ function Answer({
       {whole
         ? partsOf(text, promptsOf(text)).map((part, index) =>
             part.prompt ? (
-              <button
-                key={index}
-                type="button"
-                onClick={() => {
-                  onPick(part.text);
-                }}
-                className={PROMPT}
-              >
-                {part.text}
-              </button>
+              // A browser may break a line between a button and the text
+              // after it, also before a comma. Inside this piece it may not.
+              <span key={index} className="whitespace-nowrap">
+                <button
+                  type="button"
+                  aria-describedby={promptHintId}
+                  onClick={() => {
+                    onPick(part.text);
+                  }}
+                  className={PROMPT}
+                >
+                  {part.text}
+                </button>
+                {part.mark}
+              </span>
             ) : (
               part.text
             ),
@@ -160,6 +169,7 @@ export function MessageList({
   onCopied: (copied: boolean) => void;
 }) {
   const list = useRef<HTMLOListElement | null>(null);
+  const promptHintId = useId();
   const [failedCopy, setFailedCopy] = useState<{
     of: string;
     count: number;
@@ -190,80 +200,90 @@ export function MessageList({
   });
 
   return (
-    <ol
-      ref={(element) => {
-        list.current = element;
-        listRef(element);
-      }}
-      aria-label="Messages"
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: a list that scrolls has to be reachable with the keyboard, and Safari does not make it so by itself.
-      tabIndex={0}
-      onScroll={({ currentTarget }) => {
-        atTheEnd.current =
-          currentTarget.scrollHeight -
-            currentTarget.scrollTop -
-            currentTarget.clientHeight <=
-          AT_THE_END_PX;
-      }}
-      className="flex min-h-32 flex-[1_1_0px] flex-col gap-3 overflow-y-auto px-5 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
-    >
-      {messages.map((message) => {
-        const { key, role, text, state, retry } = message;
-        const canCopy = canBeCopied(message);
-        return (
-          <li key={key} className={`gap-0.5 ${SIDE[role]}`}>
-            {role === "user" ? (
-              <p className={WHO_SAYS}>{WHO.user}</p>
-            ) : (
-              <>
-                <div className="col-start-1 flex min-h-7 items-center justify-between gap-2">
-                  <p className={WHO_SAYS}>{WHO.assistant}</p>
-                  {canCopy ? (
-                    <CopyButton
-                      text={text}
-                      onResult={(copied) => {
-                        setFailedCopy((last) =>
-                          copied
-                            ? null
-                            : { of: key, count: (last?.count ?? 0) + 1 },
-                        );
-                        onCopied(copied);
-                      }}
-                    />
-                  ) : null}
-                </div>
-                {/* A new element for every failure: an alert that stays in
+    <>
+      <p id={promptHintId} hidden>
+        {PROMPT_HINT}
+      </p>
+      <ol
+        ref={(element) => {
+          list.current = element;
+          listRef(element);
+        }}
+        aria-label="Messages"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a list that scrolls has to be reachable with the keyboard, and Safari does not make it so by itself.
+        tabIndex={0}
+        onScroll={({ currentTarget }) => {
+          atTheEnd.current =
+            currentTarget.scrollHeight -
+              currentTarget.scrollTop -
+              currentTarget.clientHeight <=
+            AT_THE_END_PX;
+        }}
+        className="flex min-h-32 flex-[1_1_0px] flex-col gap-3 overflow-y-auto px-5 py-4 [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
+      >
+        {messages.map((message) => {
+          const { key, role, text, state, retry } = message;
+          const canCopy = canBeCopied(message);
+          return (
+            <li key={key} className={`gap-0.5 ${SIDE[role]}`}>
+              {role === "user" ? (
+                <p className={WHO_SAYS}>{WHO.user}</p>
+              ) : (
+                <>
+                  <div className="col-start-1 flex min-h-7 items-center justify-between gap-2">
+                    <p className={WHO_SAYS}>{WHO.assistant}</p>
+                    {canCopy ? (
+                      <CopyButton
+                        text={text}
+                        onResult={(copied) => {
+                          setFailedCopy((last) =>
+                            copied
+                              ? null
+                              : { of: key, count: (last?.count ?? 0) + 1 },
+                          );
+                          onCopied(copied);
+                        }}
+                      />
+                    ) : null}
+                  </div>
+                  {/* A new element for every failure: an alert that stays in
                   the page is not said again. */}
-                {failedCopy?.of === key ? (
-                  <ErrorMessage
-                    key={failedCopy.count}
-                    className="col-span-2 my-1 justify-self-start"
-                  >
-                    {COPY_FAILED}
-                  </ErrorMessage>
-                ) : null}
-              </>
-            )}
-            {text === "" ? null : role === "user" ? (
-              <p className={`${TEXT} ${BUBBLE.user}`}>{text}</p>
-            ) : (
-              <Answer text={text} whole={state === undefined} onPick={onPick} />
-            )}
-            {state === undefined ? null : (
-              <AnswerState
-                state={state}
-                onTryAgain={
-                  retry === undefined
-                    ? undefined
-                    : () => {
-                        onTryAgain(retry);
-                      }
-                }
-              />
-            )}
-          </li>
-        );
-      })}
-    </ol>
+                  {failedCopy?.of === key ? (
+                    <ErrorMessage
+                      key={failedCopy.count}
+                      className="col-span-2 my-1 justify-self-start"
+                    >
+                      {COPY_FAILED}
+                    </ErrorMessage>
+                  ) : null}
+                </>
+              )}
+              {text === "" ? null : role === "user" ? (
+                <p className={`${TEXT} ${BUBBLE.user}`}>{text}</p>
+              ) : (
+                <Answer
+                  text={text}
+                  whole={state === undefined}
+                  promptHintId={promptHintId}
+                  onPick={onPick}
+                />
+              )}
+              {state === undefined ? null : (
+                <AnswerState
+                  state={state}
+                  onTryAgain={
+                    retry === undefined
+                      ? undefined
+                      : () => {
+                          onTryAgain(retry);
+                        }
+                  }
+                />
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </>
   );
 }

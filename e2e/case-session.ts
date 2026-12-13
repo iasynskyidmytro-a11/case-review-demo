@@ -5,6 +5,7 @@ import {
   type Page,
   test,
 } from "@playwright/test";
+import { failTheNextDrawing } from "./case-errors";
 import { type Axe, decided, stored } from "./case-page";
 
 const CASE = "/cases/demo";
@@ -214,6 +215,31 @@ export async function checkCaseSession(
     await timed.clock.runFor(24 * HOUR);
 
     await expect.poll(askedForSignIn, IN_TIME).toBe(true);
+    await timed.close();
+  });
+
+  await test.step("the time of the session runs out while the error page is shown", async () => {
+    const timed = await withItsOwnClock();
+    const tab = await openCase(timed);
+    await decide(tab, "rp-5");
+    await failTheNextDrawing(tab);
+    // A press draws its card again. An answer that was still on its way can
+    // draw the cards first, and then the error page is there already: so the
+    // press is made in the page, on a button only if one is left.
+    await tab.evaluate(() => {
+      [...document.querySelectorAll("button")]
+        .find((button) => button.textContent === "Accept")
+        ?.click();
+    });
+    await expect(
+      tab.getByRole("heading", { level: 1, name: "Something went wrong" }),
+    ).toBeVisible();
+    const askedForSignIn = watchForSignIn(tab);
+
+    await timed.clock.runFor(24 * HOUR);
+
+    await expect.poll(askedForSignIn, IN_TIME).toBe(true);
+    await backOnTheCaseWithNothingStored(tab);
     await timed.close();
   });
 

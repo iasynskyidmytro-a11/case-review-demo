@@ -12,7 +12,7 @@ export function ReviewProgress({ caseId }: { caseId: string }) {
 
   return (
     <div className="w-56 max-w-full">
-      <p className="text-sm font-medium text-ink">
+      <p className="text-sm font-semibold text-ink">
         {decided} of {points.length} decided
       </p>
       <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-accent-soft">
