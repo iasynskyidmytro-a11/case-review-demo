@@ -8,8 +8,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Brand } from "@/components/ui/brand";
 import { Button } from "@/components/ui/button";
+import { MessagePage } from "@/components/ui/message-page";
 import { type ApiClient, createApiClient } from "@/lib/api/client";
 import { ApiClientProvider } from "@/lib/api/provider";
 import { onSessionEnd, sessionHasEnded } from "@/lib/auth/session-end";
@@ -137,31 +137,22 @@ export function MockApiProvider({
     return (
       <>
         {notice}
-        <main className="mx-auto max-w-xl px-4 py-10">
-          <p className="text-sm font-semibold">
-            <Brand />
+        <MessagePage title="The demo cannot start">
+          <p role="alert" className="mt-2 text-ink-secondary">
+            The demo keeps its data in the session storage of this browser, and
+            the browser does not let this page use it. Allow this site to store
+            data, then try again. If this message stays, reload the page.
           </p>
-          <div className="mt-5 rounded-xl border border-line bg-surface p-6 shadow-xs">
-            <h1 className="text-2xl font-semibold tracking-tight">
-              The demo cannot start
-            </h1>
-            <p role="alert" className="mt-2 text-ink-secondary">
-              The demo keeps its data in the session storage of this browser,
-              and the browser does not let this page use it. Allow this site to
-              store data, then try again. If this message stays, reload the
-              page.
-            </p>
-            <Button
-              className="mt-4"
-              onClick={() => {
-                if (tryToOpen(sessionMark)) setStartedLate(true);
-              }}
-            >
-              Try again
-            </Button>
-            <div className="mt-6 border-t border-line pt-4">{signedInUser}</div>
-          </div>
-        </main>
+          <Button
+            className="mt-4"
+            onClick={() => {
+              if (tryToOpen(sessionMark)) setStartedLate(true);
+            }}
+          >
+            Try again
+          </Button>
+          <div className="mt-6 border-t border-line pt-4">{signedInUser}</div>
+        </MessagePage>
       </>
     );
   }

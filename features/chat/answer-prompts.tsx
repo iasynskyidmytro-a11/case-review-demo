@@ -51,17 +51,31 @@ export function useGreeting(): string | undefined {
   return useContext(Given).greeting;
 }
 
-export type TextPart = { text: string; prompt: boolean };
+// `mark`: what stands right after a phrase with no space between, such as a
+// comma. It is kept with the phrase, so that it never starts a line.
+export type TextPart = { text: string; prompt: boolean; mark: string };
+
+const MARK_AFTER = /^[,.;:!?)\]}"'…]+/;
 
 export function partsOf(text: string, prompts: readonly string[]): TextPart[] {
-  if (prompts.length === 0) return [{ text, prompt: false }];
+  if (prompts.length === 0) return [{ text, prompt: false, mark: "" }];
   const phrases = prompts.map((prompt) =>
     prompt.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
   );
-  return text
-    .split(new RegExp(`(${phrases.join("|")})`))
-    .filter((part) => part !== "")
-    .map((part) => ({ text: part, prompt: prompts.includes(part) }));
+  const parts: TextPart[] = [];
+  for (const piece of text.split(new RegExp(`(${phrases.join("|")})`))) {
+    if (piece === "") continue;
+    if (prompts.includes(piece)) {
+      parts.push({ text: piece, prompt: true, mark: "" });
+      continue;
+    }
+    const phrase = parts.length === 0 ? undefined : parts[parts.length - 1];
+    const mark = phrase?.prompt ? (MARK_AFTER.exec(piece)?.[0] ?? "") : "";
+    if (phrase !== undefined) phrase.mark = mark;
+    const rest = piece.slice(mark.length);
+    if (rest !== "") parts.push({ text: rest, prompt: false, mark: "" });
+  }
+  return parts;
 }
 
 export type DialogueLine = { speaker?: string; text: string };

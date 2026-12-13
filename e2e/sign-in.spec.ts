@@ -1,8 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import { checkCaseChat } from "./case-chat";
+import { checkCaseErrors } from "./case-errors";
 import { checkCaseLayout } from "./case-layout";
-import { chatStored } from "./case-page";
+import {
+  chatStored,
+  focusIsShown,
+  sidewaysScrollWhenNarrow,
+} from "./case-page";
 import { checkCaseReview } from "./case-review";
 import { checkCaseSession } from "./case-session";
 
@@ -64,6 +69,68 @@ test("the sign-in page has no accessibility problem that axe can find", async ({
   expect(await axeViolations(page, testInfo, "axe-sign-in")).toEqual([]);
 });
 
+test("an address with no page shows the not-found page, which leads a visitor with no session to the sign-in page", async ({
+  page,
+  browserName,
+}, testInfo) => {
+  const response = await page.goto("/no-such-page");
+
+  expect(response?.status()).toBe(404);
+  await expect(page).toHaveTitle("Page not found - Case Review Demo");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Page not found" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("There is no page at this address."),
+  ).toBeVisible();
+  expect(await axeViolations(page, testInfo, "axe-not-found")).toEqual([]);
+  expect(await sidewaysScrollWhenNarrow(page)).toBe(0);
+
+  const link = page.getByRole("link", { name: "Go to the demo case" });
+  if (browserName === "webkit") {
+    // Playwright WebKit on Windows skips links during Tab navigation.
+    // Focus is set explicitly to test activation with Enter.
+    await link.focus();
+  } else {
+    await page.keyboard.press("Tab");
+    await expect(link).toBeFocused();
+    expect(await focusIsShown(page)).toBe(true);
+  }
+  await page.keyboard.press("Enter");
+
+  await expect(page).toHaveURL("/sign-in");
+  await expect(
+    page.getByRole("button", { name: "Sign in with Microsoft" }),
+  ).toBeEnabled();
+});
+
+test("a visitor with no session cannot learn which case ids exist", async ({
+  page,
+  request,
+}) => {
+  const answerTo = async (caseId: string) => {
+    const answer = await request.get(`/cases/${caseId}`, { maxRedirects: 0 });
+    return {
+      status: answer.status(),
+      leadsTo: answer.headers().location,
+      body: await answer.text(),
+    };
+  };
+
+  const unknown = await answerTo("no-such-case");
+  const demo = await answerTo("demo");
+
+  expect(unknown).toMatchObject({ status: 307, leadsTo: "/sign-in" });
+  // The answer repeats the id it was asked for, and nothing else of the two
+  // answers may differ.
+  expect({
+    ...unknown,
+    body: unknown.body.replaceAll("no-such-case", "demo"),
+  }).toEqual(demo);
+  await page.goto("/cases/no-such-case");
+  await expect(page).toHaveURL("/sign-in");
+});
+
 // The only test that signs in. The server lets three sign-ins through from
 // one address in ten seconds, and there are three browsers: a second test
 // that signs in would be refused.
@@ -104,8 +171,7 @@ test("the demo user signs in, sees the case page, signs out and is refused again
   await checkCaseSession(page, browser, baseURL, axe);
   await checkCaseChat(page, axe);
 
-  const unknownCase = await page.request.get("/cases/no-such-case");
-  expect(unknownCase.status()).toBe(404);
+  await checkCaseErrors(page, browser, baseURL, axe);
 
   await page.goto("/sign-in");
   await expect(page).toHaveURL("/cases/demo");

@@ -62,7 +62,7 @@ function Pane({
       </div>
       {/* Without `relative`, screen-reader-only text makes the page scroll. */}
       <div
-        className={`${white ? PANE_BODY_FILLED : "flex min-h-0 flex-1 flex-col pt-4 lg:pr-3"} relative lg:overflow-y-auto`}
+        className={`${white ? PANE_BODY_FILLED : "flex min-h-0 flex-1 flex-col pt-4 lg:pr-3 lg:[scrollbar-gutter:stable]"} relative lg:overflow-y-auto`}
       >
         <PaneHeaderPlace place={headerPlace}>{children}</PaneHeaderPlace>
       </div>

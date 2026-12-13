@@ -240,6 +240,9 @@ export async function checkCaseLayout(page: Page, axe: Axe): Promise<void> {
     await expect(messages.getByRole("listitem")).toHaveCount(HISTORY + 1);
     await expect(close).toBeFocused();
     expect((await panel.boundingBox())?.width).toBe(320);
+    expect(
+      await panel.evaluate((sheet) => getComputedStyle(sheet).borderLeftWidth),
+    ).toBe("0px");
     expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
     expect((await scrollOf(messages)).canScroll).toBe(true);
     await expect(field).toBeInViewport();
@@ -397,6 +400,10 @@ export async function checkCaseLayout(page: Page, axe: Axe): Promise<void> {
       await page.setViewportSize({ width, height: HEIGHT });
       await expect(reviewPoints).toBeVisible();
       expect(
+        (await header.locator("img").boundingBox())?.width,
+        `the icon of the app at ${String(width)} px`,
+      ).toBe(28);
+      expect(
         await sidewaysScroll(page),
         `sideways scroll at ${String(width)} px`,
       ).toBeLessThanOrEqual(0);
@@ -422,6 +429,73 @@ export async function checkCaseLayout(page: Page, axe: Axe): Promise<void> {
     await page.evaluate(() => {
       document.documentElement.style.fontSize = "";
     });
+  });
+
+  // The browsers of the tests draw no scrollbar, so a width that jumps
+  // cannot be seen in them. What is checked is that the room is kept.
+  await test.step("a list that scrolls keeps room for its scrollbar", async () => {
+    await page.setViewportSize({ width: 1280, height: HEIGHT });
+    const gutterOf = (list: Locator) =>
+      list.evaluate((element) => getComputedStyle(element).scrollbarGutter);
+
+    expect(await gutterOf(bodyOf(reviewPoints))).toBe("stable");
+    expect(await gutterOf(messages)).toBe("stable");
+  });
+
+  // Chromium and Firefox take the colours of the page away, as a contrast
+  // theme of Windows does. WebKit has no such mode: it only turns the styles
+  // for it on.
+  await test.step("with forced colours a main button, the chosen filter and a switch can still be told", async () => {
+    const borderOf = (part: Locator) =>
+      part.evaluate((element) => getComputedStyle(element).borderTopWidth);
+    const accept = reviewPoints.getByRole("button", { name: "Accept" }).first();
+    const choices = page
+      .getByRole("group", { name: "Show the review points" })
+      .locator("label");
+    const controls = page.getByRole("dialog", { name: "Demo controls" });
+    const slow = controls.getByRole("checkbox", { name: "Slow requests" });
+    const track = slow.locator("+ span");
+    const knobStandsOut = () =>
+      track.evaluate(
+        (element) =>
+          getComputedStyle(element, "::after").backgroundColor !==
+          getComputedStyle(element).backgroundColor,
+      );
+    const usual = await borderOf(accept);
+
+    await page.emulateMedia({ forcedColors: "active" });
+
+    expect(usual).toBe("0px");
+    expect(await borderOf(accept)).toBe("1px");
+    await expect(choices.nth(0).locator("svg")).toBeVisible();
+    await expect(choices.nth(1).locator("svg")).toBeHidden();
+    // Chromium draws a plate in the colour of the page behind a text whose
+    // colour it forces, and the words of the chosen filter, in the colour of
+    // a selection, would not be seen on it. So the chosen filter sets its
+    // colours itself. WebKit does not know the property.
+    expect(
+      await choices
+        .nth(0)
+        .evaluate(
+          (label) =>
+            (getComputedStyle(label) as { forcedColorAdjust?: string })
+              .forcedColorAdjust ?? "none",
+        ),
+    ).toBe("none");
+    await page.getByRole("button", { name: "Demo controls" }).click();
+    await expect(controls).toBeVisible();
+    expect(await borderOf(track)).toBe("1px");
+    expect(await knobStandsOut()).toBe(true);
+    await slow.focus();
+    await page.keyboard.press("Space");
+    await expect(slow).toBeChecked();
+    expect(await knobStandsOut()).toBe(true);
+    await page.keyboard.press("Space");
+    await expect(slow).not.toBeChecked();
+    await page.keyboard.press("Escape");
+    await expect(controls).toBeHidden();
+
+    await page.emulateMedia({ forcedColors: null });
   });
 
   await storeChat(page, []);

@@ -96,6 +96,17 @@ describe("the phrases that an answer names", () => {
     ]);
   });
 
+  it("are named by their own words, and say what a press does", async () => {
+    await chatOf(GUIDING);
+
+    for (const name of PHRASES) {
+      expect(phrase(name)).toHaveAccessibleName(name);
+      expect(phrase(name)).toHaveAccessibleDescription(
+        "Puts this phrase into the message field.",
+      );
+    }
+  });
+
   it.each(PHRASES)(
     "put '%s' into the message field in place of what was typed, with the focus there, and send nothing until Enter",
     async (name) => {

@@ -74,7 +74,7 @@ export function ReviewPointCard({
           </div>
           <div className="min-w-0">
             <dt className={LABEL}>Source document</dt>
-            <dd className="break-words font-medium text-ink">
+            <dd className="break-words font-semibold text-ink">
               {source.name}
               {source.location === undefined ? null : (
                 <span className="block font-normal text-sm text-ink-secondary">
@@ -88,7 +88,9 @@ export function ReviewPointCard({
           <dl>
             <div>
               <dt className={LABEL}>Suggested next step</dt>
-              <dd className="break-words font-medium text-ink">{suggestion}</dd>
+              <dd className="break-words font-semibold text-ink">
+                {suggestion}
+              </dd>
             </div>
             {decision?.note === undefined ? null : (
               <div className="mt-2 break-words text-sm text-ink-secondary">

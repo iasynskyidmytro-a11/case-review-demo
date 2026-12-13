@@ -1,6 +1,11 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { TWO_COLUMNS_FROM, WIDTHS } from "./case-layout";
-import { type Axe, chatStored, sidewaysScroll } from "./case-page";
+import {
+  type Axe,
+  chatStored,
+  focusIsShown,
+  sidewaysScroll,
+} from "./case-page";
 
 const GREETING =
   "I'm running in demo mode, but we can still have some fun! Ask me for a joke, or let's get down to business and talk about motor vehicle expenses or the loan to a director.";
@@ -28,19 +33,18 @@ const FITS = {
   stickingOut: 0,
   copyOverText: 0,
   phrasesOutOfTheirText: 0,
+  marksThatStartALine: 0,
 };
+// Somewhere in these two ranges a phrase of the first message fits at the
+// end of its line and the comma after it does not. Where, depends on the
+// browser and on the room it keeps for a scrollbar.
+const WHERE_A_PHRASE_ENDS_A_LINE = [
+  ...Array.from({ length: 13 }, (_, index) => 384 + index * 2),
+  ...Array.from({ length: 17 }, (_, index) => 1164 + index * 4),
+];
 // The messages of the last steps: the first message, a joke and an answer
 // with phrases, between them two questions.
 const AT_THE_END = { ...FITS, copyButtons: 3, phrases: 6 };
-
-function focusIsShown(page: Page): Promise<boolean> {
-  return page.evaluate(() => {
-    const focused = document.activeElement;
-    if (focused === null || focused === document.body) return false;
-    const { outlineStyle, outlineWidth } = getComputedStyle(focused);
-    return outlineStyle !== "none" && Number.parseFloat(outlineWidth) > 0;
-  });
-}
 
 function said(where: Locator) {
   return where.evaluate((element) => {
@@ -93,6 +97,16 @@ function fit(messages: Locator) {
           rect(phrase).left < rect(text).left - 0.5 ||
           rect(phrase).right > rect(text).right + 0.5
         );
+      }).length,
+      marksThatStartALine: phrases.filter((phrase) => {
+        const after = phrase.nextSibling;
+        if (after === null || !/^[,.;:!?)]/.test(after.textContent ?? "")) {
+          return false;
+        }
+        const mark = document.createRange();
+        mark.setStart(after, 0);
+        mark.setEnd(after, 1);
+        return mark.getBoundingClientRect().top >= rect(phrase).bottom - 3;
       }).length,
     };
   });
@@ -407,7 +421,7 @@ export async function checkCaseChat(page: Page, axe: Axe): Promise<void> {
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
 
-    for (const width of WIDTHS) {
+    for (const width of [...WHERE_A_PHRASE_ENDS_A_LINE, ...WIDTHS]) {
       await showTheChat(width, 768);
 
       expect(
