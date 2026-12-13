@@ -147,8 +147,8 @@ them in the production build, and what the app does about it:
   keeps nothing across a retry, and places the focus each time it appears.
 - `error.tsx` does not catch a failure of the layout in its own folder, and
   nothing of ours catches a failure of the root layout: Next.js shows a
-  page of its own there. `PLAN.md`, "4.1", says why no `global-error.tsx`
-  is written.
+  page of its own there. `DEVELOPMENT-ARCHIVE.md`, "4.1", says why no
+  `global-error.tsx` is written.
 
 ## The sign-in library
 
