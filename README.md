@@ -281,7 +281,8 @@ the same checks before it reaches `main`.
 - **Planning and decomposition.** The plan comes first. [PLAN.md](PLAN.md)
   holds the scope, the requirements, each decision with its reason, and
   the stages. A stage is split into small tasks, each with the criteria
-  that say when it is done.
+  that say when it is done; they are kept in
+  [docs/DEVELOPMENT-ARCHIVE.md](docs/DEVELOPMENT-ARCHIVE.md).
 - **Iterative development.** A task is built, checked and corrected before
   the next one starts. A change that is not in the plan is discussed
   first, and the plan is updated with it.
@@ -304,7 +305,8 @@ the same checks before it reaches `main`.
 
 | Document | What it holds |
 |---|---|
-| [PLAN.md](PLAN.md) | the scope, the requirements, the decisions with their reasons, the stages and the criteria of their tasks |
+| [PLAN.md](PLAN.md) | the scope, the requirements, the decisions with their reasons, and the stages with their status |
+| [docs/DEVELOPMENT-ARCHIVE.md](docs/DEVELOPMENT-ARCHIVE.md) | how each stage is split into tasks, and the criteria that say when a task is done; a later change is checked against them |
 | [AGENTS.md](AGENTS.md) | the rules the AI coding assistant works by |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | how the app is put together: the modules, the way of a request, what must stay true in the code |
 | [docs/TESTING.md](docs/TESTING.md) | the testing strategy: the kinds of tests, how to run them, the checks by hand, and the limits of the coverage |

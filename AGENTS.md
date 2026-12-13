@@ -19,8 +19,9 @@ not need.
    `feature/1.7-case-page-skeleton`. A small correction to the stage goes
    into the same branch, not into a pull request of its own.
 4. A large stage is split into small tasks, such as 1.7.1 and 1.7.2, which
-   are done one after another. `PLAN.md` lists the tasks of the stage that
-   is in work. A task is marked there as done when the checks it touches
+   are done one after another. `docs/DEVELOPMENT-ARCHIVE.md` lists the
+   tasks of every stage with their criteria, those of a stage that is in
+   work as well. A task is marked there as done when the checks it touches
    have passed. The tasks of a finished stage stay there as the criteria a
    later change is checked against.
 5. A branch can hold several commits. Each commit is one small change with a
@@ -69,8 +70,8 @@ substantial change.
 - `/project-verify` runs the checks of the project one by one and reports the
   result of each. It changes nothing.
 - `/project-review` reads the change that is not committed yet against
-  `PLAN.md` and this file, and says whether it is ready to commit. It changes
-  nothing.
+  `PLAN.md`, the criteria in `docs/DEVELOPMENT-ARCHIVE.md` and this file,
+  and says whether it is ready to commit. It changes nothing.
 
 ## Architecture
 
@@ -170,7 +171,8 @@ overview of it with a link, and does not repeat it.
 | Document | What it holds |
 |---|---|
 | `README.md` | what the project is and how to run it, for a visitor of the repository: the features, the stack, the settings, the commands, the load numbers, the status, and where to read more |
-| `PLAN.md` | the scope, the requirements, the decisions with their reasons, the stages and the criteria of their tasks |
+| `PLAN.md` | the scope, the requirements, the decisions with their reasons, and the stages with their status |
+| `docs/DEVELOPMENT-ARCHIVE.md` | how each stage is split into tasks, the criteria that say when a task is done, and the state of each task; a later change is checked against these criteria |
 | `AGENTS.md` | the rules of the work |
 | `docs/ARCHITECTURE.md` | how the app is put together now: the modules and their borders, the way of the data, and what must stay true in the code |
 | `docs/TESTING.md` | the testing strategy: the kinds of tests and their coverage, how to run them, the checks by hand, and the limits that matter |
