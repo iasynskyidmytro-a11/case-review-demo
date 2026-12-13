@@ -1,5 +1,8 @@
 # Case Review Demo
 
+**Live demo: <https://case-review-demo.vercel.app>** - "Continue as demo
+user" opens it with no account.
+
 Case Review Demo is an independent portfolio project. It demonstrates a
 modern approach to software development - architecture, engineering
 practices, automation and the use of AI tools - on one screen from an
@@ -94,6 +97,7 @@ their reasons are in [PLAN.md](PLAN.md), "Decisions".
 - Vitest and Testing Library; Playwright in Chromium, Firefox and WebKit,
   with axe for the accessibility check; Ajv for the contract test
 - ESLint 10 and Biome for linting and formatting; GitHub Actions for CI
+- Vercel for hosting: it builds and publishes `main`
 
 The exact versions, the licences and the reason for each choice are in
 [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
@@ -251,16 +255,15 @@ Built: sign-in, the case page with its review points and its chat, the demo
 controls, a not-found page and an error page of our own, the mock of the API
 with its contract test, and CI.
 
-There is no public version: the app is not deployed anywhere, and runs on
-your own computer as [Getting started](#getting-started) describes. A
-deployment is a task of its own, outside the plan of development.
+The app is public at <https://case-review-demo.vercel.app>. Vercel builds
+and publishes it from `main`; how it is hosted is in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#deployment).
 
 What a visitor should know:
 
 - No real API was ever connected, and no real AI is behind the chat: the
   mock answers. The demo data lives in the session storage of one tab, so
   another tab has data of its own.
-- Sign-in has not been verified on a deployed app.
 - The sign-in library keeps its records in the memory of the server
   process. The limit on sign-in requests counts on each copy of the app
   apart, a copy of the session cookies stays valid until its 24 hours are
@@ -308,7 +311,7 @@ the same checks before it reaches `main`.
 | [PLAN.md](PLAN.md) | the scope, the requirements, the decisions with their reasons, and the stages with their status |
 | [docs/DEVELOPMENT-ARCHIVE.md](docs/DEVELOPMENT-ARCHIVE.md) | how each stage is split into tasks, and the criteria that say when a task is done; a later change is checked against them |
 | [AGENTS.md](AGENTS.md) | the rules the AI coding assistant works by |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | how the app is put together: the modules, the way of a request, what must stay true in the code |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | how the app is put together: the modules, the way of a request, what must stay true in the code, and how the app is deployed |
 | [docs/TESTING.md](docs/TESTING.md) | the testing strategy: the kinds of tests, how to run them, the checks by hand, and the limits of the coverage |
 | [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) | every direct dependency, why it was chosen, and the limits of the libraries |
 

@@ -191,6 +191,24 @@ with its line breaks, and nothing else.
   the Back button of the browser. Expected: the case page, with the work
   that was done.
 
+### The deployed app
+
+After a change of the deployment or of its settings, at the address of
+production:
+
+1. Sign in as the demo user, and then with a Microsoft account. Expected
+   each time: the case page. Sign out. Expected: the sign-in page, and the
+   address of the case leads there as well.
+2. Decide a review point, ask the chat a question and use the demo
+   controls. Sign out and sign in again. Expected: the starting data.
+3. Look at the answers of the server in the tools of the browser. Expected:
+   the page comes over HTTPS only, and the session cookies are sent over
+   HTTPS only and cannot be read by a script.
+4. Start a sign-in more than three times in ten seconds. Expected: the
+   message of too many attempts.
+5. Read the log of the project on the host. Expected: no error of the
+   server.
+
 ## Testing scope and limitations
 
 How the automated tests reach what a browser or a service does not offer to
@@ -241,8 +259,6 @@ a test:
 What is outside the tests and the checks by hand:
 
 - A real API. None has been connected.
-- Sign-in on a deployed app. What has to be checked on one is listed in
-  [PLAN.md](../PLAN.md), "Sign-in".
 - Accessibility beyond what axe and the keyboard tests show. axe finds only
   a part of the problems. No audit with a screen reader and no audit
   against WCAG by a person has been made, and no conformance is claimed.

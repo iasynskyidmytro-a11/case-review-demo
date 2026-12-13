@@ -1,8 +1,8 @@
 # Architecture
 
 How the app is put together today: the modules and their borders, the way a
-request takes, and what must stay true in the code. Three other documents
-hold what this one does not repeat:
+request takes, what must stay true in the code, and how the app is
+deployed. Three other documents hold what this one does not repeat:
 
 - [PLAN.md](../PLAN.md) - what the screen has to do, and each decision with
   its reason.
@@ -371,6 +371,50 @@ with "The demo cannot start".
 
 What Next.js does around these pages, and its limits, are in
 [DEPENDENCIES.md](DEPENDENCIES.md#the-framework).
+
+## Deployment
+
+The app runs at <https://case-review-demo.vercel.app>: a project of the
+Hobby plan of Vercel, connected to the repository on GitHub. The repository
+holds no file of the host, so what follows is set in the project on Vercel.
+
+- The production branch is `main`. Every update of `main` automatically
+  triggers a production deployment on Vercel.
+- The project is a Next.js project, with the root of the repository as its
+  root directory and with the build command and the output directory that
+  Vercel takes for Next.js. The install command is `npm ci`, and Node.js is
+  24.x, the line that `package.json` fixes.
+- The settings are set for the production environment.
+  [README.md](../README.md#configuration) stays the one place that says
+  what each of them is. `BETTER_AUTH_SECRET` and `MICROSOFT_CLIENT_SECRET`
+  are stored as sensitive values, which Vercel does not show again.
+- `TRUSTED_IP_HEADER` is `x-vercel-forwarded-for`, the header in which
+  Vercel gives the address of the visitor: the limit on sign-in requests
+  counts by it.
+- `DEMO_USER_ENABLED` is `true`, and `API_BASE_URL` is not set, so the mock
+  in the browser answers there as it does in a local run.
+- The Microsoft sign-in uses the one app registration in Microsoft Entra.
+  It holds two redirect addresses, the local one and the one of production,
+  and production has a client secret of its own.
+
+A client secret of Microsoft Entra ends on a date, and the Microsoft
+sign-in of production stops with it. To put a new one in:
+
+1. In Microsoft Entra, open the app registration, "Certificates & secrets",
+   and add a client secret. Copy its value at once: it is shown only then.
+2. In the project on Vercel, under the environment variables, give
+   `MICROSOFT_CLIENT_SECRET` of production the new value, as a sensitive
+   one.
+3. Deploy production again: a deployment keeps the values it was built
+   with.
+4. Sign in with a Microsoft account at the production address, then delete
+   the old secret in Microsoft Entra.
+
+What the deployed app is checked for by hand is in
+[TESTING.md](TESTING.md#the-deployed-app). The limits that hold on a host
+as well - the records that the sign-in library keeps in the memory of a
+server process, and the limit on sign-in requests that counts on each copy
+of the app apart - are in [PLAN.md](../PLAN.md), "Sign-in".
 
 ## Where the limits are written
 

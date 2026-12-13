@@ -159,12 +159,12 @@ Known limits, accepted for a demo:
   it at its next page load, or when the time of the session is up, and keeps
   its own demo data until then.
 
-Still to check, on a deployed app: the header in which the host gives the
-address of the visitor, set as the only one the rate limit trusts; HTTPS
-and the cookie attributes in production; a real Microsoft sign-in on the
-deployed app; that the host builds and runs the app on the Node.js line the
-project fixes; that a server with a wrong setting does not start there.
-Deployment is a task of its own, outside this plan.
+A host has to give the app three things: HTTPS, the Node.js line the
+project fixes, and a header with the address of the visitor, which
+`TRUSTED_IP_HEADER` names as the only one the rate limit trusts. On any
+host a server must not start with a setting that is missing or not valid.
+Deployment is a task of its own, outside this plan: how the app is hosted
+is in `docs/ARCHITECTURE.md`, "Deployment".
 
 ## Case header
 
