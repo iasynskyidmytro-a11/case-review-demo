@@ -169,7 +169,7 @@ overview of it with a link, and does not repeat it.
 
 | Document | What it holds |
 |---|---|
-| `README.md` | what the project is and how to run it, for a visitor of the repository: the features, the stack, the settings, the commands, the status, and where to read more |
+| `README.md` | what the project is and how to run it, for a visitor of the repository: the features, the stack, the settings, the commands, the load numbers, the status, and where to read more |
 | `PLAN.md` | the scope, the requirements, the decisions with their reasons, the stages and the criteria of their tasks |
 | `AGENTS.md` | the rules of the work |
 | `docs/ARCHITECTURE.md` | how the app is put together now: the modules and their borders, the way of the data, and what must stay true in the code |
@@ -277,13 +277,26 @@ The commands:
   accessibility check in Chromium, Firefox and WebKit (Playwright with axe;
   the files are `e2e/*.spec.ts`)
 - `npm run e2e:ui` - the same tests in the interactive mode of Playwright
-- `npm run check` - every check above in one run: the spec lint, the check
+- `npm run check` - the checks above in one run: the spec lint, the check
   of the generated client, the type check, the lint, the unit and component
-  tests, and the end-to-end tests, which build the app first
+  tests, and the end-to-end tests, which build the app first. It runs no
+  `npm audit`, and it makes no build apart from the one of the end-to-end
+  tests
 
-CI runs the same commands on every pull request and on every push to `main`,
-with `npm audit` before them. A check that passed on one computer says
-nothing about CI: CI is green only when the run on GitHub is.
+CI runs the same checks on every pull request and on every push to `main`,
+each as a step of its own, and two steps that `npm run check` does not
+have:
+
+- `npm audit`, before the checks;
+- `npm run build` on its own, before the end-to-end tests. Nothing gives
+  it a setting, so it shows that the app builds with none. The build
+  inside `npm run e2e` does not show that: Playwright gives it the made-up
+  settings of the tests, and where a `.env.local` exists Next.js reads it
+  too. Outside CI the same build needs a clean copy of the repository and
+  no setting in the environment.
+
+A check that passed on one computer says nothing about CI: CI is green only
+when the run on GitHub is.
 
 ## Never in this repository
 

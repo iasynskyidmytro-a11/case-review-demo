@@ -101,6 +101,22 @@ pinned to a commit, and a comment beside it names the release.
   (`npx playwright install`). They are kept outside the repository and are
   not part of the app.
 - The WebKit build of Playwright is close to Safari but is not Safari.
+- The WebKit build that Playwright 1.65.1 brings for Windows (27.2) leaves
+  a link out of the order of the Tab key: on a blank page with a plain
+  link, a button and a field, Tab goes to the button and to the field and
+  passes the link, and Alt with Tab does the same. Chromium and Firefox go
+  to the link. So on that build it is the browser and not the app: a link
+  of the app is a plain `a` element, and it gets no `tabindex` to change
+  what the browser does. This was looked at on that one build. What the
+  builds for Linux and for macOS do, and what Safari does, was not checked.
+- Forced colours are emulated (`emulateMedia`). Chromium and Firefox then
+  take the colours of the page away, as a contrast theme of Windows does.
+  WebKit has no such mode: it only makes the styles for it apply.
+- No browser of the tests draws a scrollbar that takes room. Chromium still
+  keeps the 15 px of `scrollbar-gutter: stable`; Firefox and WebKit have
+  scrollbars that lie over the page and keep none. So a list is 15 px
+  narrower in Chromium, and a line of text can wrap at another width
+  there.
 - axe finds only a part of the accessibility problems. A passing check does
   not mean the page meets WCAG; the checks by hand stay.
 - In the Firefox that Playwright 1.65.1 brings (159.0) a script that reads
@@ -111,6 +127,28 @@ pinned to a commit, and a comment beside it names the release.
   reads that property for every `aria-labelledby`, so its check ended with
   "Page crashed". The two sections are therefore named with `aria-label`.
   Whether a Firefox that people install does the same was not checked.
+
+## The framework
+
+Next.js gives the app its routes, and its files `not-found.tsx` and
+`error.tsx` give the not-found page and the error pages. What was seen of
+them in the production build, and what the app does about it:
+
+- The answer that sends a visitor from a page to another address has a
+  body, and the title of that page is in it. So the case page sets a title
+  that depends on the case only after it has checked the session.
+- A page that answers with the not-found page keeps its own title. The
+  title of `app/not-found.tsx` is used only for an address that no route
+  has, so the case page gives a case id that does not exist that title
+  itself.
+- An error page gets `retry` from the framework, which asks the server for
+  the page again. While that runs the error page stays, and when the
+  failure comes back the framework makes the error page anew. So the page
+  keeps nothing across a retry, and places the focus each time it appears.
+- `error.tsx` does not catch a failure of the layout in its own folder, and
+  nothing of ours catches a failure of the root layout: Next.js shows a
+  page of its own there. `PLAN.md`, "4.1", says why no `global-error.tsx`
+  is written.
 
 ## The sign-in library
 

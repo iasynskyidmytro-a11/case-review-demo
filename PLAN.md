@@ -18,7 +18,7 @@ passed CI.
 | A typed client generated from an OpenAPI spec | `openapi/case-review.yaml` -> Orval -> the client in `lib/api/generated`, used through `lib/api`; CI fails when the generated client is stale |
 | Building against a mock of the API | the mock is written from the same spec, and a contract test checks every answer of it against the spec; one setting points the client at a real server instead |
 | Sign-in with Microsoft accounts | Microsoft Entra ID through Better Auth, plus a "Continue as demo user" entry |
-| An accessible, fast, plain interface | keyboard-only use, focus handling, live regions; WCAG 2.2 AA is the target; an automated axe check |
+| An accessible, fast, plain interface | keyboard-only use, focus handling, live regions; WCAG 2.2 AA is the target; an automated axe check; the Lighthouse numbers in `README.md` |
 | Tests | component tests (Vitest, Testing Library), the contract test, two end-to-end flows (Playwright) |
 | Working with an AI coding agent | `AGENTS.md` - the rules the agent works by, the architecture rules among them; the repeatable commands in `.claude/skills/`; every change goes into `main` through a pull request that passes the same checks in CI; the history of small commits |
 
@@ -26,6 +26,7 @@ passed CI.
 
 - Sign-in page.
 - One case page: case header, review points, chat.
+- A not-found page and an error page of our own.
 - A review point: what was found, the figure and the document it comes from,
   the suggested next step, Accept / Reject (reject with an optional note), Undo.
 - Filter (all / open / decided) and a progress count.
@@ -157,12 +158,12 @@ Known limits, accepted for a demo:
   it at its next page load, or when the time of the session is up, and keeps
   its own demo data until then.
 
-Still to check, on the trial deploy of stage 1.8: the header in which the
-host gives the address of the visitor, set as the only one the rate limit
-trusts; HTTPS and the cookie attributes in production; a real Microsoft
-sign-in on the deployed app; that the host builds and runs the app on the
-Node.js line the project fixes; that a server with a wrong setting does not
-start there.
+Still to check, on a deployed app: the header in which the host gives the
+address of the visitor, set as the only one the rate limit trusts; HTTPS
+and the cookie attributes in production; a real Microsoft sign-in on the
+deployed app; that the host builds and runs the app on the Node.js line the
+project fixes; that a server with a wrong setting does not start there.
+Deployment is a task of its own, outside this plan.
 
 ## Case header
 
@@ -258,7 +259,8 @@ top, and under it a quiet working surface of white panels on light grey.
   "Try again".
 - A phrase of an answer that can be picked as the next message is a small
   label inside the text: the strong line around it, the quieter surface
-  under it, its words in the colour of the brand.
+  under it, its words in the colour of the brand. A mark that stands right
+  after it, such as a comma, stays on its line.
 - A message of the assistant has a small button with a picture of two
   sheets at its top right corner: on the line of "Assistant", in line with
   the right edge of the answer, so it never lies over the text. It is
@@ -292,10 +294,20 @@ top, and under it a quiet working surface of white panels on light grey.
   decision. A state is never shown by colour alone.
 - The amber is for the mark of that state only: no card and no part of a
   card takes it. Its text on its surface has a contrast of 4.9 to 1.
-- System fonts. A card has corners of 12 px, a button of 8 px. An active
+- System fonts. What is emphasised - a button, the suggested next step, a
+  document, a count - is semibold: the system font of Windows has no medium
+  weight, and browsers put different weights in its place. A card has
+  corners of 12 px, a button of 8 px. An active
   button shows the pointer, an inactive one shows that it cannot be pressed.
 - The focus ring is navy on a light surface and white on the navy bar.
 - No gradients, no heavy shadows, no animation for decoration.
+- A list that scrolls keeps room for its scrollbar, so nothing changes its
+  width when the scrollbar comes or goes.
+- With forced colours, as in a contrast theme of Windows, the browser takes
+  the backgrounds of the page away. A control that is told by its
+  background keeps a shape then: a main button an outline, the chosen
+  filter a tick with the colours of a selection, a switch its track and
+  its knob.
 - The muted text is for the white surface only: on the grey page its
   contrast is 4.2 to 1, under the 4.5 that WCAG AA asks for.
 - The strong line is enough around a button that has a label. Around a text
@@ -316,6 +328,10 @@ top, and under it a quiet working surface of white panels on light grey.
 - The chat does not jump to the end while the user is reading earlier
   messages.
 - A focused control is never hidden under the fixed header.
+- A choice of the filter is named by the words that are shown and then by
+  what is counted, as "Open 4 points". A phrase of an answer that can be
+  picked is named by its own words, and says what a press does: "Puts this
+  phrase into the message field."
 
 ## API requests
 
@@ -383,7 +399,7 @@ the order and the content of the events.
 | Libraries that shape the architecture sit behind one module of ours each: sign-in, the API client together with its reader of the answer stream, the demo data storage. Other libraries are not wrapped for the sake of wrapping; `AGENTS.md`, "Architecture", says how each of them is used | replacing one of them changes one module, and nothing is wrapped for the sake of wrapping |
 | Demo-only parts (the mock, the demo controls, the demo-user entry) live in their own folders and are switched by configuration | removing one changes only the places in `app/` that put a page together, the sign-in screen among them, and no independent feature |
 | Pinned versions of supported releases that have been out for a while; the lockfile is committed, the Node version is fixed, CI runs `npm audit` | fewer surprises than with the newest ones, and a known state to return to |
-| Nothing host-specific in the code, and a trial deploy in stage 1 | the host can be changed without a rewrite, and a problem with sign-in on the host shows early |
+| Nothing host-specific in the code | the host can be changed without a rewrite |
 | A small, real set-up for the AI agent in the repository | it is how the project is built, so it is shown as it is: rules, commands and checks, nothing staged for show |
 | Every numbered stage is built in a branch of its own, in small tasks, and goes into `main` through one pull request that waits for a green CI run and for the owner. The steps are in `AGENTS.md`, "How the work goes" | `main` always holds a state that has passed the checks, and a stage can be read and reviewed as one piece |
 | MIT licence | a demo is meant to be read and reused |
@@ -391,14 +407,20 @@ the order and the content of the events.
 ## Stages
 
 Tests and accessibility are part of every stage; stage 4 is the last look,
-not the first.
+not the first. Deployment is no stage: it is a task of its own, outside
+this plan of development.
 
-| Stage | Done when |
-|---|---|
-| 1. Foundation | the hands-on check of sign-in is done; the rules file and the commands for the agent are in place; the spec is written and linted; the client is generated; the mock answers every request and passes the contract test; both sign-in entries and the protected pages work; the case page skeleton reads real data from the mock; CI is green; a trial deploy runs on the host |
-| 2. Review points | accept, reject, undo, filter, progress, loading / error / retry, the demo controls; component tests; the Review end-to-end flow; the list works with the keyboard |
-| 3. Chat | history, streamed answer, Stop, Retry, errors, the history kept across a reload; the history, the draft and a running answer kept when the chat panel is closed and when the width crosses 1024 px; tests; the chat panel on narrow screens |
-| 4. Final pass | both end-to-end flows pass, the Review flow as stage 2 wrote it and not written again; the axe check; the screen sizes, among them the wrap of an answer with phrases at 390 px, where the comma after a phrase starts a line; an error page and a not-found page of our own; README with measured load numbers; the final deploy |
+Status of the plan: Completed. A status says that a stage is built and that
+its checks have passed. It does not say that a pull request is merged: the
+merge and a green run of CI on GitHub are conditions of the integration,
+set in `AGENTS.md`, "How the work goes".
+
+| Stage | Done when | Status |
+|---|---|---|
+| 1. Foundation | the hands-on check of sign-in is done; the rules file and the commands for the agent are in place; the spec is written and linted; the client is generated; the mock answers every request and passes the contract test; both sign-in entries and the protected pages work; the case page skeleton reads real data from the mock; CI is green | PASS |
+| 2. Review points | accept, reject, undo, filter, progress, loading / error / retry, the demo controls; component tests; the Review end-to-end flow; the list works with the keyboard | PASS |
+| 3. Chat | history, streamed answer, Stop, Retry, errors, the history kept across a reload; the history, the draft and a running answer kept when the chat panel is closed and when the width crosses 1024 px; tests; the chat panel on narrow screens | PASS |
+| 4. Final pass | both end-to-end flows pass, the Review flow as stage 2 wrote it and not written again; the axe check; the screen sizes, among them the wrap of an answer with phrases, in which no mark after a phrase starts a line; an error page and a not-found page of our own; README with measured load numbers | PASS |
 
 The sub-stages of stage 1:
 
@@ -411,16 +433,8 @@ The sub-stages of stage 1:
 | 1.5 The API contract: the spec with its lint, the generated client behind `lib/api` with the check that it is current, and the TanStack Query provider around the case pages | done |
 | 1.6 The mock of the API: the starting set, the demo data in the session storage, all eight requests with the answer stream, reset, slow requests and a save that fails, the end of a session in the page, and the contract test | done |
 | 1.7 The case page skeleton: the API client of the page, with the mock behind it unless `API_BASE_URL` is set; the header of the case; the layout; a message with "Try again" and "Sign out" for a browser that refuses the session storage | done |
-| 1.8 The trial deploy | put off |
 
-Stages 2 and 3 are done; their tasks are below. Stage 1.8, the trial deploy,
-is put off: there is no account at a host yet. The owner decides when it is
-taken up again, and stage 1 stays open until that deploy runs. The risks of
-a public deploy were looked into with nothing deployed, by reading the code
-of the sign-in library and the documents of hosts: nothing in the code
-stands in the way. A session, and a sign-in that is under way, live in
-encrypted cookies and do not depend on one server process. What only a real
-deploy can show is listed under "Sign-in", as still to check.
+The four stages are done. The tasks of stages 2, 3 and 4 are below.
 
 Microsoft sign-in needs an app registration in Microsoft Entra, and it exists.
 The sign-in is checked by hand, by the steps in `docs/TESTING.md`: an
@@ -1022,3 +1036,197 @@ Done when:
 The full run of every check is made once, when the stage is finished, by
 `/project-verify`. Task 3.5 runs the end-to-end tests and the build and does
 not repeat that run.
+
+## Stage 4: the tasks
+
+Stage 4 is done: its five tasks are built and checked. What was decided for
+them still holds, and a later change is checked against it.
+
+| Task | State |
+|---|---|
+| 4.1 Custom error and not-found pages | done |
+| 4.2 Final UI/UX and accessibility review | done |
+| 4.3 Performance measurements | done |
+| 4.4 Final documentation update | done |
+| 4.5 Final verification and integration | done |
+
+### 4.1 Custom error and not-found pages
+
+The app has a not-found page and an error page of its own in place of the
+pages of Next.js, built with the files of the App Router:
+`app/not-found.tsx`, `app/error.tsx` and, for the pages behind the sign-in,
+`app/cases/error.tsx`. They look like "The demo cannot start": the name of
+the app, and under it a white card with a heading, a sentence and the ways
+out. The three pages and that message share one frame, which stands in the
+middle of the window, as the sign-in page does.
+
+Done when:
+
+- an address that no route has, and a case id that does not exist, show
+  "Page not found" with the status 404, the title of that page in the tab,
+  and one link, "Go to the demo case";
+- the not-found page does not read the session. Its link leads to the demo
+  case, and the server sends a visitor with no session on to the sign-in
+  page;
+- a visitor with no session cannot learn which case ids exist: the case
+  page checks the session before the case id, and the answer that sends
+  the visitor to the sign-in page is the same for every id, its title
+  included;
+- a page that fails while it is drawn, on the server or in the browser, is
+  replaced by "Something went wrong", with "Try again", which asks the
+  server for the page again;
+- the error page of a page behind the sign-in also has "Sign out", as "The
+  demo cannot start" has: a sign-out removes the demo data, so it is the
+  way out of a failure that comes back. The error page of the other pages
+  has "Try again" alone, because its visitor may have no session;
+- the end of the session is watched on an error page of the case pages by
+  the same watch as on the case page: when the time is up the page cancels
+  what is running, clears the demo data and the cached answers and goes to
+  the sign-in page;
+- "Try again" on an error page whose session the server no longer knows
+  leads to the sign-in page;
+- an error page shows nothing of the error: no message, no stack and no
+  id;
+- the message of an error page is an alert. "Try again" says that it is
+  running and takes no second press until the answer has come. A failure
+  that comes back is said again;
+- the focus is not lost: it goes to the heading of the error page when
+  that page takes the place of another, and to the main heading of the
+  page that "Try again" brings back, the case page or the sign-in page;
+- the pages work with the keyboard, and nothing scrolls sideways at 320 px
+  with the text at twice its size;
+- a request that fails is still shown by its own part of the page, with
+  its own "Try again", and never brings an error page.
+
+Left out: `app/global-error.tsx`, the page for a failure of the root
+layout. That layout is fixed markup that reads nothing, so it has nothing to
+fail on, and such a page could be tested only with a defect planted in the
+layout. Next.js shows a page of its own there, and when an error page of
+ours fails itself.
+
+Tests: component tests of the three pages. In the end-to-end run: the
+not-found page with no session and with one; the answers that send a
+visitor with no session away, compared for a case that exists and one that
+does not; the error page in the production build, brought by a failure that
+the test plants in the browser; the end of a session while that page is
+shown; the axe check on both pages.
+
+### 4.2 Final UI/UX and accessibility review
+
+A last look at the whole app as a visitor meets it: the sign-in page, the
+case page with its review points, its chat and its demo controls, the
+not-found page and the error pages. What was looked at: that the pages and
+their parts agree with each other and with "Look"; how a text reads, how a
+part goes from one state to the next and how a page scrolls; the screen
+sizes of "Screen sizes"; and accessibility beyond what the automated checks
+show - the structure of a page, the names of its controls, contrast, the
+focus, what is announced, and text that is made larger.
+
+Done when:
+
+- no mark that stands right after a phrase of an answer, such as a comma,
+  starts a line, at any width. A phrase still wraps inside itself when it
+  is longer than its line, and never leaves its message;
+- a list that scrolls keeps room for its scrollbar - the review points of
+  the two columns, and the messages of the chat. A card and a message have
+  one width, with the scrollbar and without it;
+- with forced colours, as in a contrast theme of Windows, a main button
+  has an outline and an inactive button the grey of the theme; the chosen
+  filter has a tick and the colours of a selection, and its words can be
+  read; a switch shows its track and its knob, and says "On" or "Off" in
+  words;
+- what is emphasised has one weight, semibold, in every browser;
+- a panel that takes the whole width has no line at its edge, and the icon
+  of the app keeps its size beside a text of any size;
+- a choice of the filter is named by the words that are shown and then by
+  what is counted, as "Open 4 points"; a phrase that can be picked is
+  named by its own words and says what a press does;
+- with the text alone at twice its size the two columns of a wide screen
+  stay, and everything can still be reached, read and used;
+- the look that was agreed stays as it is;
+- no conformance with WCAG is claimed, because no audit is made. A check in
+  Safari itself is not required: the WebKit build of the tests stays the
+  cover for it.
+
+Tests: unit tests of the parts of an answer; component tests of the names
+of the filter and of what a phrase says. In the end-to-end run: the mark
+after a phrase over two ranges of widths, in which a phrase ends a line;
+the room kept for a scrollbar; forced colours; the edge of a panel and the
+icon of the app. A real contrast theme of Windows, and a scrollbar that
+takes room, are checks by hand in `docs/TESTING.md`.
+
+### 4.3 Performance measurements
+
+A basic look at how fast the two pages load, in proportion to a portfolio
+demo: the sign-in page, and the case page after a sign-in as the demo user.
+The bundles, the dependencies and the rendering are not looked into without
+a sign of a real problem.
+
+Done when:
+
+- the production build is measured with Lighthouse, served by `next start`,
+  never the development server;
+- each of the two pages is measured with the desktop and with the mobile
+  profile of Lighthouse;
+- the numbers are the performance score, First Contentful Paint, Largest
+  Contentful Paint, Cumulative Layout Shift and Total Blocking Time;
+- the conditions are written with the numbers: the versions of the tools,
+  the profile and its throttling;
+- each number is the median of five runs. A series of five is made again
+  only when its numbers are unstable or look wrong;
+- a real problem is written down with its cause and with a correction that
+  the numbers justify. A score of 100 is no goal in itself;
+- the numbers are called what they are: laboratory measurements on one
+  computer, with the mock of the API in the browser. They are no Core Web
+  Vitals of real users, and say nothing about a real server or a host;
+- the README gets a short table of the numbers, in task 4.4. No report of
+  Lighthouse and no record of single runs is kept in the repository;
+- no code changes without the word of the owner.
+
+### 4.4 Final documentation update
+
+A last reading of the documents against the code and against each other:
+`README.md`, this plan, `AGENTS.md`, `CLAUDE.md` and the three documents in
+`docs/`. A mismatch that is known does not wait for this task: each task
+corrects its own documents.
+
+Done when:
+
+- the README has a short section with the Lighthouse numbers of 4.3 and
+  their conditions, and says that they are laboratory numbers of a local
+  production build with the mock of the API, and no numbers of real users;
+- what a document says of the app, of its tests, of its dependencies and of
+  the state of the project is true of the code as it is. The tasks 4.1 to
+  4.3 and the limits that are known are looked at first;
+- no two documents contradict each other, and every link leads to what it
+  names;
+- only what is wrong, out of date or contradicts is corrected. A part that
+  is right is not written again, nothing is said twice, and the documents
+  keep the homes that `AGENTS.md`, "Documentation", gives them;
+- the screenshots stay as they are.
+
+### 4.5 Final verification and integration
+
+The whole change of the stage is checked and read before it goes into
+`main`.
+
+Done when:
+
+- the criteria of the tasks 4.1 to 4.4 are looked at once more, and hold;
+- `/project-verify` has run every check of "Done means" in `AGENTS.md`,
+  with `npm audit`, on the whole change, and every one passes: both
+  end-to-end flows and the axe check among them;
+- `/project-review` has read the whole change against this plan and
+  `AGENTS.md`, and each thing it found is corrected or accepted by the
+  owner. The owner starts both commands;
+- what is known and stays as it is is named: the limits, and what was not
+  checked;
+- the change is split into commits, each a small change with a meaning of
+  its own, and the owner has agreed to the split.
+
+The pull request, a green run of CI on GitHub and the merge are conditions
+of the integration, as `AGENTS.md`, "How the work goes", sets them: the
+owner asks for the commits and the push, opens the pull request and merges
+it with a merge commit, and the agent commits, pushes and merges nothing on
+its own. They are no criteria of this plan, and the plan does not say
+whether they have happened.

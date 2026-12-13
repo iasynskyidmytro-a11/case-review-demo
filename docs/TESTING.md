@@ -12,7 +12,7 @@ their limits are in [DEPENDENCIES.md](DEPENDENCIES.md#test-tools).
 |---|---|---|
 | Unit and component tests | Vitest, Testing Library, jsdom | the behaviour of a module or of a part of a page, with the real API client, the real query client and the real mock behind it |
 | The contract test | Vitest, Ajv | every answer of the mock has the status, the content type and the body that the spec names; for the chat stream also the order and the content of the events |
-| End-to-end tests | Playwright | the production build, used with the keyboard: the sign-in, the Review flow, the Chat flow, the layout at every width, the end of a session |
+| End-to-end tests | Playwright | the production build, used with the keyboard: the sign-in, the Review flow, the Chat flow, the layout at every width, the end of a session, the not-found page and the error page |
 | The accessibility check | axe, inside the end-to-end tests | the rules for WCAG 2.2, levels A and AA, on the pages and on their states |
 | Static checks | Redocly CLI, Orval, TypeScript, ESLint, Biome | the spec, the generated client that is current, the types, the lint and the formatting |
 
@@ -54,7 +54,7 @@ npm run test:watch      # again on every change
 npm run test:coverage   # once, with a coverage report
 npm run e2e             # builds the app, serves it on port 3100 and tests it
 npm run e2e:ui          # the same tests in the interactive mode of Playwright
-npm run check           # every check in one run
+npm run check           # the checks of the project in one run
 ```
 
 - Before the first end-to-end run, and again after every Playwright update,
@@ -70,8 +70,11 @@ npm run check           # every check in one run
   minimum is set.
 - The tests need no `.env.local`: they bring made-up settings of their own.
 - CI runs the same checks on every pull request and on every push to
-  `main`, with `npm audit` before them. A run on one computer says nothing
-  about CI.
+  `main`, each as a step of its own. It adds `npm audit` and a production
+  build with no settings, which `npm run check` does not run:
+  [AGENTS.md](../AGENTS.md), "Done means", says how they differ. When the
+  end-to-end tests fail there, the report of Playwright is kept with the
+  run for seven days. A run on one computer says nothing about CI.
 
 ## What the end-to-end run goes through
 
@@ -85,11 +88,12 @@ run.
 
 | File | What it goes through |
 |---|---|
-| `e2e/sign-in.spec.ts` | a visitor with no session led to the sign-in page; the sign-in; the flows below; a case id that does not exist; the sign-out, which removes the demo data; the case page refused again |
+| `e2e/sign-in.spec.ts` | a visitor with no session led to the sign-in page; the not-found page at an address with no page; the answers that send a visitor with no session away from a case, the same for a case that exists and for one that does not; the sign-in; the flows below; the sign-out, which removes the demo data; the case page refused again |
 | `e2e/case-review.ts` | the Review flow of `PLAN.md`, with the keyboard, and the focus after each step |
-| `e2e/case-chat.ts` | the Chat flow of `PLAN.md`, with the keyboard: the focus after each step, and what the chat says to assistive technology; then the chat with real messages at every width, with the text at twice its size and in a low window |
-| `e2e/case-layout.ts` | the two columns or the one at 1440, 1280, 1024, 960, 768, 390 and 320 px, with no sideways scrolling; at 1366 x 768 two columns that scroll by themselves under a header that stays; the chat panel; the text at twice its size; the message field that grows with its text |
-| `e2e/case-session.ts` | the demo data across a reload, in another tab and in another browser context; a browser that refuses the session storage; the end of a session in an open page |
+| `e2e/case-chat.ts` | the Chat flow of `PLAN.md`, with the keyboard: the focus after each step, and what the chat says to assistive technology; then the chat with real messages at every width, at the widths at which a phrase ends a line, with the text at twice its size and in a low window |
+| `e2e/case-layout.ts` | the two columns or the one at 1440, 1280, 1024, 960, 768, 390 and 320 px, with no sideways scrolling; at 1366 x 768 two columns that scroll by themselves under a header that stays; the chat panel; the text at twice its size; the room kept for a scrollbar; forced colours; the message field that grows with its text |
+| `e2e/case-session.ts` | the demo data across a reload, in another tab and in another browser context; a browser that refuses the session storage; the end of a session in an open page, also while it shows the error page |
+| `e2e/case-errors.ts` | the not-found page for a case id that does not exist; the error page in place of a case page that fails while it is drawn: "Try again" while it waits, a failure that comes back, the case that comes back, and a session that has ended |
 | `e2e/auth-route.spec.ts` | the sign-in route answers a `GET` and a `POST` request |
 
 The axe check runs on the sign-in page, on the case page, on the list of
@@ -97,7 +101,9 @@ review points, and on the states that a flow passes: an open note, the open
 panel of the demo controls, a save that failed, a filter that shows nothing,
 the chat with its first message only, with a history, with an answer that
 was stopped, with one that failed and with a copy that was refused, the open
-chat panel, also at 320 px, and the message of a demo that cannot start.
+chat panel, also at 320 px, the message of a demo that cannot start, the
+not-found page, with no session and with one, and the error page of the
+case pages.
 
 ## Checks by hand
 
@@ -133,6 +139,8 @@ At a wide window and at a narrow one, against "Look" in
 - the states of a review point and the message of a failure are easy to
   tell apart at a glance;
 - the focus ring is easy to see on the navy bar and on a white surface;
+- the not-found page, at any address the app does not have, keeps that
+  look;
 - nothing jumps or flickers while an answer is streamed or a decision is
   saved.
 
@@ -143,6 +151,27 @@ with a note, ask the chat about a point. Judge whether the next step is
 clear without an explanation, whether the focus lands where the hand
 expects it after each action, whether the message of a failure is plain and
 its way out obvious, and whether anything distracts or moves while reading.
+
+### A scrollbar that takes room
+
+In Chrome or Edge on Windows, at a window of 1280 px or wider:
+
+1. Accept one review point, then choose "Decided" and "All" in turn.
+   Expected: the cards keep their width.
+2. Ask the chat questions until its messages scroll. Expected: the
+   messages that are there do not wrap anew when the scrollbar comes.
+
+### A contrast theme of Windows
+
+Turn a contrast theme on in the settings of Windows, under Accessibility,
+and open the app in Edge or Chrome.
+
+- "Sign in with Microsoft", "Accept" and "Send" have an outline, and "Send"
+  with an empty message field is in the grey of the theme.
+- The chosen filter has a tick and the colours of a selection, and its
+  words can be read.
+- In the demo controls a switch shows its track and its knob, and the knob
+  is at the other side when the switch is on.
 
 ### The system clipboard
 
@@ -178,19 +207,41 @@ a test:
   on a session that really ran out.
 - Some events are made by the test, because Playwright cannot produce them:
   a tab that is shown again, a page that comes out of the back-forward
-  cache, a browser that refuses the session storage, and the keys of an
-  input method.
+  cache, a browser that refuses the session storage, the keys of an input
+  method, and a page that fails while it is drawn - the test makes the
+  formatting of an amount fail in the browser.
+- The error page of the pages before the sign-in, `app/error.tsx`, is not
+  reached by an end-to-end test: nothing a test can do makes those pages
+  fail. Component tests cover it, and it shows the same component as the
+  error page of the case pages. The focus on the heading of the sign-in
+  page after "Try again" is among them, with a component of the test in the
+  place that Next.js has. No test makes a page fail on the server either:
+  the failure of the end-to-end test is in the browser.
+- The Tab key to the link of the not-found page is checked in Chromium and
+  Firefox only. The WebKit build that Playwright brings for Windows leaves
+  a link out of the order of the Tab key, as
+  [DEPENDENCIES.md](DEPENDENCIES.md#test-tools) describes; its builds for
+  other systems were not looked at. In WebKit, on every system, the test
+  puts the focus on the link itself, only to press Enter on it, and that is
+  no check of the keyboard.
 - Stand-ins take the place of what a test cannot use: a clipboard of the
   test, a stand-in for Microsoft, and a replaced `fetch` for the address of
   a real API. The real clipboard and real Microsoft accounts are checked by
   hand.
 - No screen reader runs in a test. The tests read what the page would say:
   the text of its status lines and of its alerts.
+- Forced colours are emulated, and no scrollbar of the test browsers takes
+  room: [DEPENDENCIES.md](DEPENDENCIES.md#test-tools) says what each
+  browser does. So the tests show that the styles for forced colours are
+  there and that the room for a scrollbar is kept. How it looks in a real
+  contrast theme, and that no width jumps, are checks by hand.
+- The text alone at twice its size is set by the test on the page itself.
+  The text-only zoom of a browser is not driven by a test.
 
 What is outside the tests and the checks by hand:
 
 - A real API. None has been connected.
-- Sign-in on a deployed app. What the trial deploy has to show is listed in
+- Sign-in on a deployed app. What has to be checked on one is listed in
   [PLAN.md](../PLAN.md), "Sign-in".
 - Accessibility beyond what axe and the keyboard tests show. axe finds only
   a part of the problems. No audit with a screen reader and no audit

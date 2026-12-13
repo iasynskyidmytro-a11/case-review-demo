@@ -37,7 +37,7 @@ the mock in the browser       lib/mock-api, with the data of lib/demo-data
 
 | Folder | What it holds |
 |---|---|
-| `app/` | the routes: `/`, `/sign-in`, `/cases/[caseId]` and `/api/auth`. `app/cases` puts the case page together: the providers, `CaseWorkspace`, and the tests that need more than one feature |
+| `app/` | the routes: `/`, `/sign-in`, `/cases/[caseId]` and `/api/auth`; the not-found page and the error pages. `app/cases` puts the case page together: the providers, `CaseWorkspace`, and the tests that need more than one feature |
 | `features/case` | the header of the case |
 | `features/review-points` | the list, the decisions, the filter and the progress count |
 | `features/chat` | the chat: `ChatSession` holds its state, `Chat` shows it |
@@ -48,7 +48,7 @@ the mock in the browser       lib/mock-api, with the data of lib/demo-data
 | `lib/mock-api` | the mock of the API and its provider |
 | `lib/demo-data` | the starting set of the demo and its storage in the browser |
 | `lib/env.ts` | the settings, read and checked in one place |
-| `components/ui` | the shared parts of the interface: the button, the side panel over the Dialog of Radix, the pane, the error message |
+| `components/ui` | the shared parts of the interface: the button, the side panel over the Dialog of Radix, the pane, the error message, the frame of a page that is one message, the error page |
 
 The borders:
 
@@ -274,10 +274,12 @@ switched off are in [DEPENDENCIES.md](DEPENDENCIES.md#the-sign-in-library).
 The server gives a page two things about its session: how long it still
 lasts, and a mark, under which the demo data is kept.
 
-- `SessionEnd` of `features/sign-in` stands beside `ApiProvider`, not inside
-  it. So the session also ends on a page that cannot start the demo, and a
-  demo that starts late, after "Try again", gets no more time for its
-  session.
+- `SessionEnd` of `features/sign-in` stands in the layout of the case
+  pages, `app/cases/layout.tsx`, above the page and above its error page.
+  So the session also ends on a page that cannot start the demo and on an
+  error page, and a demo that starts late, after "Try again", gets no more
+  time for its session. The layout only hands over the time that is left:
+  who may see a page is checked by the page.
 - One timer waits for the end. A timer can be late in a tab that was in the
   background and does not run while the computer sleeps, so the time is
   checked again when the tab is shown, when the window gets the focus, and
@@ -316,6 +318,59 @@ its heading. What is inside comes from the features.
   `:root`, and a name for each role given to Tailwind. A component writes
   the name of a role, never a colour value and never a colour of the stock
   Tailwind palette.
+- The two lists that scroll keep room for their scrollbar
+  (`scrollbar-gutter: stable`): the body of the review points and the list
+  of messages. The body of the chat pane around that list does not, or the
+  room would be kept twice.
+- A control that is told by its background alone has a style for forced
+  colours as well: the main button, the chosen filter and the switches of
+  the demo controls. The chosen filter sets its own colours there
+  (`forced-color-adjust: none`), because Chromium draws a plate in the
+  colour of the page behind a text whose colour it forces.
+- A phrase of an answer and the mark right after it are one piece that
+  does not wrap. `partsOf` of `features/chat/answer-prompts.tsx` keeps the
+  mark with its phrase.
+
+## The not-found page and the error pages
+
+Three files of the App Router give the app pages of its own in place of
+those of Next.js. They share one frame, `components/ui/message-page.tsx`,
+with "The demo cannot start".
+
+- `app/not-found.tsx` is shown for an address that no route has, and for a
+  case id that does not exist. It reads no session and is the same for
+  every visitor: its link leads to the demo case, and the server sends a
+  visitor with no session on from there.
+- `app/error.tsx` and `app/cases/error.tsx` are shown in place of a page
+  that fails while it is drawn, on the server or in the browser. Both show
+  `components/ui/error-page.tsx`. The one of the case pages adds "Sign
+  out", and it stands inside the layout of those pages, so the cached
+  answers are still there for a sign-out to clear. That layout watches the
+  end of the session as well:
+  [The end of a session in the page](#the-end-of-a-session-in-the-page)
+  says what happens then.
+- A request that fails does not come here. The API client hands an error
+  status over as a result, and a query keeps its failure for the part of
+  the page that asked. No part throws it while it is drawn.
+- The case page decides its title after its session, as it decides what it
+  shows. The answer that sends a visitor to the sign-in page carries that
+  title, so it is the same for a case that exists and for one that does
+  not.
+- An error page shows nothing of the error it stands for, and keeps no
+  state of its own across "Try again": Next.js makes the page anew when
+  the failure comes back.
+- The error page takes the focus to its heading. When "Try again" works,
+  it gives the focus to the main heading of the page that comes back, so
+  the main heading of every page can take the focus.
+- A session that ended elsewhere, by a sign-out in another tab, is noticed
+  at "Try again": the server sends the visitor to the sign-in page. That is
+  a change of route and no page that comes back, so the error page places
+  no focus there: it starts at the top of the sign-in page, as after a page
+  load. This tab keeps its demo data until the next sign-in, as
+  [PLAN.md](../PLAN.md), "Sign-in", says of other tabs.
+
+What Next.js does around these pages, and its limits, are in
+[DEPENDENCIES.md](DEPENDENCIES.md#the-framework).
 
 ## Where the limits are written
 
