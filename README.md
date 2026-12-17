@@ -124,6 +124,24 @@ npm run dev
 Open <http://localhost:3000>. It leads to the sign-in page, where "Continue
 as demo user" needs no account.
 
+Before the first commit, turn on the Git hooks:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+They need [gitleaks](https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1)
+8.30.1, the version CI uses, on `PATH`, or named with
+`git config guard.gitleaks <program>`. Before a commit, and before a push
+for every commit the remote does not have yet, they refuse a secret, an
+author address that is not a GitHub noreply one, and a file under
+`internal/`. A check that cannot run refuses too: without gitleaks or
+`.gitleaks.toml` no commit goes through. `git config guard.private <folder>`
+adds rules kept outside the repository: the `gitleaks.toml` of that folder,
+and an optional `private-strings.txt` with one forbidden string per line.
+Once it is set, a missing folder refuses every commit; without it the hooks
+say that only the public rules run.
+
 ## Configuration
 
 The server reads its settings from the environment. For local work they go
@@ -210,9 +228,9 @@ user" works, and "Sign in with Microsoft" cannot work with made-up values.
   check that the generated client is current, the type check in strict
   mode, and ESLint with Biome, where a warning fails the check.
 - CI runs all of them on every pull request and on every push to `main`,
-  and two steps that `npm run check` does not have: `npm audit`, and a
-  production build with none of the settings. [AGENTS.md](AGENTS.md),
-  "Done means", describes the difference.
+  and three steps that `npm run check` does not have: a scan of every
+  commit for secrets, `npm audit`, and a production build with none of the
+  settings. [AGENTS.md](AGENTS.md), "Done means", describes the difference.
 
 Before the first end-to-end run install the three browsers:
 

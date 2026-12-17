@@ -89,6 +89,12 @@ pinned to a commit, and a comment beside it names the release.
 | `actions/setup-node` | v7.1.0 | installs the Node.js version from `.nvmrc` and keeps the npm cache | MIT | the same way | the Node.js of the runner image, which is not the version from `.nvmrc` |
 | `actions/upload-artifact` | v7.0.2 | keeps the Playwright report of a failed run for 7 days | MIT | the same way | nothing; without it a failed run leaves only its log |
 
+## Outside npm
+
+| Tool | Version | What it is for | Licence | How to update | What could replace it |
+|---|---|---|---|---|---|
+| gitleaks | 8.30.1 | finds secrets in commits: the scan of CI and the Git hooks in `.githooks/`, with the rules of `.gitleaks.toml` | MIT | change `GITLEAKS_VERSION` and `GITLEAKS_SHA256` in `.github/workflows/ci.yml`, the checksum of the `linux_x64` archive taken from `checksums.txt` of the release, and the version in `README.md`, "Getting started" | TruffleHog; the push protection of GitHub secret scanning, which works on GitHub only and not before a commit |
+
 ## Test tools
 
 - A peer that npm would choose by itself is a direct dependency with an

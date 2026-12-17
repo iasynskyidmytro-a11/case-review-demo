@@ -21,6 +21,7 @@ passed CI. The tasks of the stages and their criteria are in
 | Sign-in with Microsoft accounts | Microsoft Entra ID through Better Auth, plus a "Continue as demo user" entry |
 | An accessible, fast, plain interface | keyboard-only use, focus handling, live regions; WCAG 2.2 AA is the target; an automated axe check; the Lighthouse numbers in `README.md` |
 | Tests | component tests (Vitest, Testing Library), the contract test, two end-to-end flows (Playwright) |
+| Keeping secrets out of the repository | gitleaks in CI reads every commit; the Git hooks in `.githooks/` check a commit before it is made and before it is pushed |
 | Working with an AI coding agent | `AGENTS.md` - the rules the agent works by, the architecture rules among them; the repeatable commands in `.claude/skills/`; every change goes into `main` through a pull request that passes the same checks in CI; the history of small commits |
 
 ## In
@@ -401,6 +402,7 @@ the order and the content of the events.
 | Demo-only parts (the mock, the demo controls, the demo-user entry) live in their own folders and are switched by configuration | removing one changes only the places in `app/` that put a page together, the sign-in screen among them, and no independent feature |
 | Pinned versions of supported releases that have been out for a while; the lockfile is committed, the Node version is fixed, CI runs `npm audit` | fewer surprises than with the newest ones, and a known state to return to |
 | Nothing host-specific in the code | the host can be changed without a rewrite |
+| A scan for secrets at three points: gitleaks in CI on every commit, a pinned release whose checksum is checked, and the Git hooks in `.githooks/` before a commit and before a push. The hooks take private rules of the developer from a folder outside the repository. Every check fails closed | CI is the check that nobody can skip; the hooks stop a secret before it leaves the computer. Private rules stay private, and a check that cannot run refuses instead of letting a commit through |
 | A small, real set-up for the AI agent in the repository | it is how the project is built, so it is shown as it is: rules, commands and checks, nothing staged for show |
 | Every numbered stage is built in a branch of its own, in small tasks, and goes into `main` through one pull request that waits for a green CI run and for the owner. The steps are in `AGENTS.md`, "How the work goes" | `main` always holds a state that has passed the checks, and a stage can be read and reviewed as one piece |
 | MIT licence | a demo is meant to be read and reused |
@@ -422,6 +424,12 @@ set in `AGENTS.md`, "How the work goes".
 | 2. Review points | accept, reject, undo, filter, progress, loading / error / retry, the demo controls; component tests; the Review end-to-end flow; the list works with the keyboard | PASS |
 | 3. Chat | history, streamed answer, Stop, Retry, errors, the history kept across a reload; the history, the draft and a running answer kept when the chat panel is closed and when the width crosses 1024 px; tests; the chat panel on narrow screens | PASS |
 | 4. Final pass | both end-to-end flows pass, the Review flow as stage 2 wrote it and not written again; the axe check; the screen sizes, among them the wrap of an answer with phrases, in which no mark after a phrase starts a line; an error page and a not-found page of our own; README with measured load numbers | PASS |
+
+A task outside the stages:
+
+| Task | Done when | Status |
+|---|---|---|
+| Secret scanning in CI and Git hooks | CI scans every commit with gitleaks and fails on a finding and on a scan that cannot run; `.githooks/` refuse a secret, an author address that is not a GitHub noreply one, a file under `internal/`, and a match of the private rules where they are set up, before a commit and again before a push; every check fails closed; the check by hand of the Git hooks in `docs/TESTING.md` passes | PASS on the computer of the owner; its run in CI is shown by its pull request |
 
 The four stages are done. How each of them is split into tasks, with the
 criteria that say when a task is done, is in

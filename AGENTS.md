@@ -288,9 +288,12 @@ The commands:
   tests
 
 CI runs the same checks on every pull request and on every push to `main`,
-each as a step of its own, and two steps that `npm run check` does not
+each as a step of its own, and three steps that `npm run check` does not
 have:
 
+- a scan of every commit for secrets with gitleaks, first of all; the
+  Git hooks make the same scan before a commit and a push (`README.md`,
+  "Getting started");
 - `npm audit`, before the checks;
 - `npm run build` on its own, before the end-to-end tests. Nothing gives
   it a setting, so it shows that the app builds with none. The build
@@ -306,3 +309,6 @@ when the run on GitHub is.
 
 Secrets of any kind; data of real people or real companies (everything shown
 is invented); notes about the computer the project is developed on.
+
+The Git hooks in `.githooks/` and the secret scan of CI look for these. A
+commit or a push they refuse is fixed, never made with `--no-verify`.
