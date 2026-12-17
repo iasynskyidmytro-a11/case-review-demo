@@ -1,0 +1,25 @@
+#!/bin/sh
+# Refuses a commit that stages a file under internal/, is not made with a
+# GitHub noreply address, holds a secret, or holds a private phrase or string.
+hook=pre-commit
+. "$(dirname "$0")/guard.sh"
+
+staged=$(git diff --cached --name-only) || fail "the staged files cannot be listed"
+internal=$(printf '%s\n' "$staged" | sed -n '/^internal\//p') || fail "the staged files cannot be checked"
+[ -z "$internal" ] || fail "files under internal/ are staged; they never go into this repository"
+
+case "$(git config user.email)" in
+  *@users.noreply.github.com) ;;
+  *) fail "user.email of this repository is not a GitHub noreply address" ;;
+esac
+
+"$gitleaks" git --pre-commit --staged --redact --no-banner --config "$public" "$root" \
+  || fail "a secret is staged (the lines are listed above)"
+
+if [ -n "$private" ]; then
+  "$gitleaks" git --pre-commit --staged --redact --no-banner --config "$private/gitleaks.toml" "$root" \
+    || fail "a secret or a private phrase is staged (the lines are listed above)"
+  diff=$(git diff --cached -U0) || fail "the staged lines cannot be read"
+  check_private_strings "$(printf '%s\n' "$diff" | sed -n 's/^+//p')" "the staged lines"
+fi
+exit 0

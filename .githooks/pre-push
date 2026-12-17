@@ -1,0 +1,59 @@
+#!/bin/sh
+# Checks every commit that is about to be pushed and is not on the remote yet,
+# by the rules of pre-commit: it catches a commit made without that hook.
+#
+# What the remote holds is asked from the remote itself, at the address of
+# this push. The remote-tracking refs of this clone are not used: they can be
+# out of date, and they can name a commit that was never pushed.
+hook=pre-push
+. "$(dirname "$0")/guard.sh"
+url=$2
+
+# Fills $published with one "^<sha>" for every commit that a ref of the remote
+# names and this clone has. Asked once, for the first ref that needs it. The
+# loop below reads the refs of the push from stdin, so nothing here may read it.
+published=
+asked=
+ask_remote() {
+  [ -z "$asked" ] || return 0
+  [ -n "$url" ] || fail "the address of the remote is not known, so its commits cannot be listed"
+  refs=$(git ls-remote "$url" </dev/null) \
+    || fail "the refs of the remote cannot be read, so new commits cannot be told from published ones"
+  published=$(printf '%s\n' "$refs" | cut -f1 | sed -n 's/^\([0-9a-f]\{40,64\}\)$/\1^{commit}/p' | sort -u \
+    | git cat-file --batch-check='%(objecttype) %(objectname)' | sed -n 's/^commit /^/p')
+  asked=1
+}
+
+zero=0000000000000000000000000000000000000000
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue   # a branch is being deleted
+  ask_remote
+
+  # The commits of this ref that no ref of the remote reaches, and with "-" in
+  # front the published commits they stand on.
+  revs=$(printf '%s\n' "$local_sha" $published | git rev-list --boundary --stdin) \
+    || fail "the commits of $local_ref cannot be read"
+  [ -n "$(printf '%s\n' "$revs" | sed '/^-/d')" ] || continue   # nothing new
+  # The same commits, named by those few published ones instead of by every
+  # ref of the remote: that always fits on a command line.
+  range="$local_sha$(printf '%s\n' "$revs" | sed -n 's/^-\(.*\)$/ ^\1/p' | tr -d '\n')"
+
+  addresses=$(git log --format='%ae%n%ce' $range </dev/null) || fail "the commits of $local_ref cannot be read"
+  other=$(printf '%s\n' "$addresses" | sed '/@users\.noreply\.github\.com$/d;/^$/d') || fail "the addresses cannot be checked"
+  [ -z "$other" ] || fail "a commit in $local_ref is not made with a GitHub noreply address (if that commit is already on the remote, run git fetch and push again)"
+
+  files=$(git log --name-only --format= $range </dev/null) || fail "the files of $local_ref cannot be listed"
+  internal=$(printf '%s\n' "$files" | sed -n '/^internal\//p') || fail "the files cannot be checked"
+  [ -z "$internal" ] || fail "a commit in $local_ref holds files under internal/"
+
+  "$gitleaks" git --redact --no-banner --config "$public" --log-opts="$range" "$root" </dev/null \
+    || fail "a secret is in a commit of $local_ref (listed above)"
+
+  if [ -n "$private" ]; then
+    "$gitleaks" git --redact --no-banner --config "$private/gitleaks.toml" --log-opts="$range" "$root" </dev/null \
+      || fail "a secret or a private phrase is in a commit of $local_ref (listed above)"
+    diff=$(git log -p --format= $range </dev/null) || fail "the changes of $local_ref cannot be read"
+    check_private_strings "$(printf '%s\n' "$diff" | sed -n 's/^+//p')" "a commit of $local_ref"
+  fi
+done
+exit 0

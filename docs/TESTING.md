@@ -70,8 +70,9 @@ npm run check           # the checks of the project in one run
   minimum is set.
 - The tests need no `.env.local`: they bring made-up settings of their own.
 - CI runs the same checks on every pull request and on every push to
-  `main`, each as a step of its own. It adds `npm audit` and a production
-  build with no settings, which `npm run check` does not run:
+  `main`, each as a step of its own. It adds a scan of every commit for
+  secrets, `npm audit` and a production build with no settings, which
+  `npm run check` does not run:
   [AGENTS.md](../AGENTS.md), "Done means", says how they differ. When the
   end-to-end tests fail there, the report of Playwright is kept with the
   run for seven days. A run on one computer says nothing about CI.
@@ -209,6 +210,29 @@ production:
 5. Read the log of the project on the host. Expected: no error of the
    server.
 
+### The Git hooks
+
+After a change in `.githooks/` or `.gitleaks.toml`, in a clone of the
+repository with the hooks on (`README.md`, "Getting started") and a bare
+repository of its own as the remote. Every token, address and string is
+made up.
+
+1. Commit and push an ordinary change. Expected: both go through.
+2. Stage a file with a made-up token: `ghp_` and 36 letters and digits.
+   Expected: the commit is refused, and the line is shown without the token.
+3. Commit with a `user.email` that is not a GitHub noreply address, and
+   then commit a file under `internal/`. Expected: both are refused.
+4. Commit the token with `--no-verify` and push. Expected: the push is
+   refused. Point the remote-tracking branch at that commit with
+   `git update-ref` and push again. Expected: refused again.
+5. Set `guard.gitleaks` to a program that does not exist, and in another
+   attempt move `.gitleaks.toml` away. Expected: every commit is refused.
+6. Set `guard.private` to a folder of made-up rules: a `gitleaks.toml`
+   with one rule of its own, and a `private-strings.txt`. Expected: a staged
+   line that matches either is refused, before a commit and, after
+   `--no-verify`, before a push; with the folder gone every commit is
+   refused.
+
 ## Testing scope and limitations
 
 How the automated tests reach what a browser or a service does not offer to
@@ -255,6 +279,10 @@ a test:
   contrast theme, and that no width jumps, are checks by hand.
 - The text alone at twice its size is set by the test on the page itself.
   The text-only zoom of a browser is not driven by a test.
+- The Git hooks have no automated test: they need gitleaks and a remote,
+  and the check by hand covers them. A hook can be skipped with
+  `--no-verify` or left off in a clone; the secret scan of CI cannot, and
+  it runs whatever the hooks did.
 
 What is outside the tests and the checks by hand:
 

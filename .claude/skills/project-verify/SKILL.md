@@ -14,7 +14,12 @@ Change nothing: no fix, no formatting, no staging, no commit, no push.
    one failed check does not hide the others. Skip a check only when it
    cannot say anything after an earlier failure, and say that you skipped it.
 3. Run `npm audit` as well. CI runs it, and a finding there fails CI.
-4. If the end-to-end tests cannot start because the Playwright browsers are
+4. Run the secret scan of CI as well:
+   `gitleaks git --redact --no-banner --config .gitleaks.toml .`, with the
+   gitleaks that `git config guard.gitleaks` names, or else the one on
+   `PATH`. If there is none, do not install it: report it and name
+   `README.md`, "Getting started".
+5. If the end-to-end tests cannot start because the Playwright browsers are
    missing, do not install them on your own. Report it and name the command
    from `README.md`.
 
